@@ -50,7 +50,7 @@ Painel responsivo para jogadores de Free Fire, hospedável como frontend estáti
 ## Como abrir e manter
 
 - Prévia: abrir `index.html` em um navegador.
-- PWA/offline: publicar por HTTPS e abrir uma vez online; a nova versão do cache está nomeada `frost-sensi-shell-v10`. `firebase-config.js` é buscado sem cache para refletir a configuração Web quando for preenchida.
+- PWA/offline: publicar por HTTPS e abrir uma vez online; a nova versão do cache está nomeada `frost-sensi-shell-v11`. `firebase-config.js` é buscado sem cache para refletir a configuração Web quando for preenchida.
 - Verificação de sintaxe: `node --check script.js` e `node --check sw.js`.
 - Estilos: `style.css` fornece a estrutura; `frost-brand.css` aplica identidade, contraste e adaptações responsivas.
 - Marca: `assets/frost-sensi-logo.png` é o original e a fonte única de favicon; `favicon.svg` permanece como emblema do manifesto PWA.

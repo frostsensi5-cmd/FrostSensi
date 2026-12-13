@@ -1,4 +1,4 @@
-const CACHE_NAME = 'frost-sensi-shell-v10';
+const CACHE_NAME = 'frost-sensi-shell-v11';
 const APP_FILES = ['index.html', 'style.css', 'frost-brand.css', 'auth.css', 'auth.js', 'script.js', 'manifest.json', 'favicon.svg?v=3', 'assets/frost-sensi-logo.png?v=3'];
 
 self.addEventListener('install', event => {

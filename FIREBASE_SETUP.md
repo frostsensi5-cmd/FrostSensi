@@ -7,7 +7,7 @@
 - O painel administrativo poderá ver apenas métricas gerais, sem abrir perfis individuais.
 - Dados pessoais e configurações devem sincronizar pelo Firebase.
 - A interface pode ser hospedada no GitHub Pages; o frontend continua estático.
-- A tela de login Google e o bloqueio de entrada já estão no app. Ainda não existe projeto Firebase, então não há `firebaseConfig`, provedor Google ativo, banco ou domínio autorizado; sem isso, o botão fica desativado e o app permanece bloqueado.
+- A tela de login Google e o bloqueio de entrada já estão no app. O acesso usa janela pop-up do Google, opção adequada para hospedagem externa como GitHub Pages. Ainda não existe projeto Firebase, então não há `firebaseConfig`, provedor Google ativo, banco ou domínio autorizado; sem isso, o botão fica desativado e o app permanece bloqueado.
 
 ## O que falta criar no Firebase Console
 

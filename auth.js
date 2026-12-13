@@ -27,7 +27,8 @@ function explainAuthError(error) {
     'auth/unauthorized-domain': 'Este endereço ainda não foi autorizado nas configurações do Firebase Authentication.',
     'auth/operation-not-allowed': 'Ative o provedor Google no Firebase Authentication.',
     'auth/network-request-failed': 'Não foi possível conectar. Confira sua internet e tente novamente.',
-    'auth/redirect-cancelled-by-user': 'A entrada foi cancelada. Tente novamente quando quiser.'
+    'auth/popup-blocked': 'O navegador bloqueou a janela do Google. Permita pop-ups para este site e tente novamente.',
+    'auth/popup-closed-by-user': 'A janela de login foi fechada antes de concluir. Tente novamente quando quiser.'
   };
   return messages[error?.code] || 'Não foi possível concluir a entrada com Google. Tente novamente.';
 }
@@ -50,15 +51,8 @@ if (!isFirebaseConfigured) {
 
     await authSdk.setPersistence(auth, authSdk.browserLocalPersistence);
 
-    let redirectError = null;
-    try {
-      await authSdk.getRedirectResult(auth);
-    } catch (error) {
-      redirectError = error;
-    }
-
     signInButton.disabled = false;
-    showStatus(redirectError ? explainAuthError(redirectError) : 'Entre com sua conta Google para continuar.', Boolean(redirectError));
+    showStatus('Entre com sua conta Google para continuar.');
     setMode('auth-required');
 
     authSdk.onAuthStateChanged(auth, user => {
@@ -88,9 +82,9 @@ if (!isFirebaseConfigured) {
 
     signInButton.addEventListener('click', async () => {
       signInButton.disabled = true;
-      showStatus('Abrindo o Google…');
+      showStatus('Abrindo a janela segura do Google…');
       try {
-        await authSdk.signInWithRedirect(auth, googleProvider);
+        await authSdk.signInWithPopup(auth, googleProvider);
       } catch (error) {
         signInButton.disabled = false;
         showStatus(explainAuthError(error), true);
