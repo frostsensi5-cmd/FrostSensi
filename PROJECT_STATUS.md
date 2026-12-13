@@ -1,7 +1,7 @@
 # Estado do projeto — Frost Sensi
 
 **Atualizado em:** 13 de dezembro de 2026  
-**Fase:** protótipo PWA com bloqueio de entrada Google implementado; autenticação real e sincronização aguardam projeto/configuração Firebase. Publicação ainda não configurada.
+**Fase:** protótipo PWA com bloqueio de entrada Google e perfil Google conectado; login pop-up ajustado após retorno à tela inicial. Sincronização Firestore ainda não integrada.
 
 ## Escopo confirmado
 
@@ -20,6 +20,7 @@ Painel responsivo para jogadores de Free Fire, hospedável como frontend estáti
 - PRD de trabalho e este registro de estado criados a partir das decisões já disponíveis.
 - Guia `FIREBASE_SETUP.md` com passos para criar projeto e app Web; registrado o e-mail administrador `frostsensi5@gmail.com`.
 - Tela inicial de login Google com bloqueio fechado: sem sessão, o conteúdo do app fica oculto; sem Firebase configurado, o botão é desativado.
+- Nome e foto do Google aparecem no cabeçalho, menu lateral e perfil; avatar escolhido manualmente continua local e tem prioridade. Nenhuma foto é enviada ao Storage.
 
 ## Verificações desta edição
 
@@ -29,8 +30,8 @@ Painel responsivo para jogadores de Free Fire, hospedável como frontend estáti
 
 ## Pendências para produção
 
-1. Criar projeto Firebase, registrar app Web, ativar Google Auth e adicionar domínio autorizado.
-2. Receber configuração pública do app Web e conectar o Firestore; ativar Storage se avatares sincronizarem.
+1. Publicar e confirmar o login pop-up no domínio GitHub Pages autorizado.
+2. Criar banco Firestore e integrar os dados do app.
 3. Criar função agregadora e regras que deem a `frostsensi5@gmail.com` leitura apenas de métricas gerais, sem acesso a documentos individuais.
 4. Decidir como migrar dados locais já preenchidos ao primeiro login.
 5. Validar regras de segurança Firebase e aviso de privacidade que explique sincronização em nuvem.
@@ -50,7 +51,7 @@ Painel responsivo para jogadores de Free Fire, hospedável como frontend estáti
 ## Como abrir e manter
 
 - Prévia: abrir `index.html` em um navegador.
-- PWA/offline: publicar por HTTPS e abrir uma vez online; a nova versão do cache está nomeada `frost-sensi-shell-v11`. `firebase-config.js` é buscado sem cache para refletir a configuração Web quando for preenchida.
+- PWA/offline: publicar por HTTPS e abrir uma vez online; a nova versão do cache está nomeada `frost-sensi-shell-v12`. `firebase-config.js` é buscado sem cache para refletir a configuração Web quando for preenchida.
 - Verificação de sintaxe: `node --check script.js` e `node --check sw.js`.
 - Estilos: `style.css` fornece a estrutura; `frost-brand.css` aplica identidade, contraste e adaptações responsivas.
 - Marca: `assets/frost-sensi-logo.png` é o original e a fonte única de favicon; `favicon.svg` permanece como emblema do manifesto PWA.

@@ -31,8 +31,8 @@
 - [ ] Aprovar a grafia e o local de exibição dos créditos: Egoísta, Oliver Manoel e Pegasus Websites; enviar logos, se houver.
 - [ ] Definir a escala oficial de sensibilidade do Free Fire, os valores iniciais e os aparelhos/jogadores que serão usados para calibrar as regras. Os números atuais são apenas uma hipótese transparente para teste.
 - [ ] Confirmar se a página “Planos previstos” deve permanecer como apresentação ou ser removida. Se for mantida, enviar preços, benefícios, duração, renovação e cancelamento. Sem conexão externa, o app não confirma compras, assinaturas ou licenças e não pode liberar benefícios pagos com segurança.
-- [ ] Criar projeto Firebase e registrar o app Web; ativar Google Auth e Firestore. Ativar Storage se os avatares também forem sincronizados.
-- [ ] Informar a configuração pública do app Web (`apiKey`, `authDomain`, `projectId`, `appId` etc.) e o domínio final do GitHub Pages. Não enviar chave de service account nem chave privada.
+- [ ] Confirmar o domínio GitHub Pages em **Authentication → Authorized domains** e testar o login pop-up após publicar a atualização.
+- [ ] Criar banco Firestore e integrar perfil/aparelho/configurações/histórico; a foto Google é apenas exibida por URL e avatares manuais ficam locais.
 - Escopo do painel definido: `frostsensi5@gmail.com` verá somente métricas gerais, sem acesso aos perfis individuais.
 - [ ] Criar uma função agregadora no Firebase para atualizar totais sem revelar documentos pessoais dos jogadores.
 - [ ] Confirmar se, no primeiro login Google, o app deve migrar automaticamente os dados locais já existentes para a conta Firebase.

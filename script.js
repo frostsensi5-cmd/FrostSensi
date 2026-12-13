@@ -16,6 +16,7 @@
   let state = loadState();
   let currentPage = 'inicio';
   let compareIds = [];
+  let googleProfile = { displayName: '', photoURL: '' };
   let deferredInstallPrompt = null;
   const view = document.getElementById('view');
 
@@ -60,30 +61,27 @@
     const words = String(name || 'Frost Sensi').trim().split(/\s+/).filter(Boolean);
     return words.slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'FS';
   }
+  function profileDisplayName() {
+    return state.profile.name || googleProfile.displayName || 'Jogador';
+  }
+  function profilePhotoURL() {
+    return state.profile.avatar || googleProfile.photoURL || '';
+  }
   function avatarMarkup(size, className = '') {
     const cls = size === 'large' ? 'avatar avatar-large' : size === 'top' ? 'avatar avatar-top' : 'avatar avatar-small';
-    return state.profile.avatar
-      ? `<span class="${cls} ${className}" style="background-image:url('${esc(state.profile.avatar)}');background-size:cover;background-position:center;color:transparent">${initials(state.profile.name)}</span>`
-      : `<span class="${cls} ${className}">${initials(state.profile.name)}</span>`;
+    const photo = profilePhotoURL();
+    return photo
+      ? `<span class="${cls} ${className}"><img class="avatar-photo" src="${esc(photo)}" alt="" referrerpolicy="no-referrer"></span>`
+      : `<span class="${cls} ${className}">${initials(profileDisplayName())}</span>`;
   }
   function updateIdentity() {
-    const name = state.profile.name || 'Jogador';
+    const name = profileDisplayName();
+    const photo = profilePhotoURL();
     document.getElementById('sideName').textContent = name;
-    document.getElementById('sideAvatar').textContent = initials(name);
-    document.getElementById('topAvatar').textContent = initials(name);
-    if (state.profile.avatar) {
-      document.getElementById('sideAvatar').style.backgroundImage = `url('${state.profile.avatar}')`;
-      document.getElementById('sideAvatar').style.backgroundSize = 'cover';
-      document.getElementById('sideAvatar').style.color = 'transparent';
-      document.getElementById('topAvatar').style.backgroundImage = `url('${state.profile.avatar}')`;
-      document.getElementById('topAvatar').style.backgroundSize = 'cover';
-      document.getElementById('topAvatar').style.color = 'transparent';
-    } else {
-      ['sideAvatar', 'topAvatar'].forEach(id => {
-        document.getElementById(id).style.backgroundImage = '';
-        document.getElementById(id).style.color = '';
-      });
-    }
+    document.getElementById('sideAvatar').innerHTML = photo ? `<img class="avatar-photo" src="${esc(photo)}" alt="" referrerpolicy="no-referrer">` : initials(name);
+    document.getElementById('topAvatar').innerHTML = photo ? `<img class="avatar-photo" src="${esc(photo)}" alt="" referrerpolicy="no-referrer">` : initials(name);
+    document.getElementById('sideAccountLabel').textContent = googleProfile.displayName ? 'Conta Google' : 'Conta local';
+    document.getElementById('topAvatar').setAttribute('aria-label', `Abrir perfil de ${name}`);
   }
   function toast(message, error = false) {
     const region = document.getElementById('toasts');
@@ -178,7 +176,7 @@
     const saved = state.configs.length;
     const feedback = state.history.filter(h => h.feedback);
     const latest = state.history[0];
-    const displayName = state.profile.name ? esc(state.profile.name) : 'jogador';
+    const displayName = esc(profileDisplayName());
     return `
       <div class="welcome-banner"><div class="welcome-copy"><h1>Olá, <span>${displayName}</span>. Vamos ajustar sua mira?</h1><p>Conte como o jogo responde no seu celular. Teste um ajuste por vez e guarde só o que fizer sentido pra você.</p><button class="btn btn-primary welcome-cta" data-go="gerador">${icon('target')} Ajustar sensibilidade</button></div><img class="welcome-brand-art" src="./assets/frost-sensi-logo.png" width="1536" height="1024" decoding="async" fetchpriority="high" alt=""></div>
       <div class="stat-grid dashboard-stats">
@@ -201,13 +199,13 @@
   function renderProfile() {
     const p = state.profile;
     return `${pageHeader('conta pessoal', 'Meu perfil', 'Mantenha suas informações e preferências pessoais atualizadas.')}
-      <div class="card profile-hero">${avatarMarkup('large')}<div class="profile-hero-copy"><h2>${esc(p.name || 'Seu nome de jogador')}</h2><p>${esc(p.nickname ? `@${p.nickname}` : 'Defina um apelido para personalizar seu painel')} · Conta criada ${formatDate(p.createdAt)}</p><div class="account-id">ID local · ${esc(p.id.slice(0, 12).toUpperCase())}</div></div><div class="profile-badges"><span class="pill pill-muted">JOGADOR</span><span class="pill">Plano gratuito</span></div></div>
+      <div class="card profile-hero">${avatarMarkup('large')}<div class="profile-hero-copy"><h2>${esc(p.name || googleProfile.displayName || 'Seu nome de jogador')}</h2><p>${esc(p.nickname ? `@${p.nickname}` : 'Defina um apelido para personalizar seu painel')} · Conta criada ${formatDate(p.createdAt)}</p><div class="account-id">ID local · ${esc(p.id.slice(0, 12).toUpperCase())}</div></div><div class="profile-badges"><span class="pill pill-muted">JOGADOR</span><span class="pill">Plano gratuito</span></div></div>
       <div class="section-grid two-col"><section class="card" style="padding:17px"><div class="card-head"><div><h2>Informações pessoais</h2><p>Armazenadas somente neste navegador</p></div></div><form id="profileForm"><div class="form-grid">
-        <div class="field"><label for="profileName">Nome de usuário</label><input id="profileName" name="name" maxlength="40" placeholder="Como devemos chamar você?" value="${esc(p.name)}"></div>
+        <div class="field"><label for="profileName">Nome de usuário</label><input id="profileName" name="name" maxlength="40" placeholder="Como devemos chamar você?" value="${esc(p.name || googleProfile.displayName)}"></div>
         <div class="field"><label for="profileNickname">Apelido</label><input id="profileNickname" name="nickname" maxlength="24" placeholder="Seu nick no jogo" value="${esc(p.nickname)}"></div>
         <div class="field"><label for="profileStyle">Estilo de jogo</label><select id="profileStyle" name="style"><option value="equilibrado" ${p.style === 'equilibrado' ? 'selected' : ''}>Equilibrado</option><option value="rush" ${p.style === 'rush' ? 'selected' : ''}>Agressivo / rush</option><option value="precisao" ${p.style === 'precisao' ? 'selected' : ''}>Precisão / controle</option></select></div>
         <div class="field"><label for="profilePrefs">Preferências pessoais <span class="optional">(opcional)</span></label><input id="profilePrefs" name="preferences" maxlength="120" placeholder="Ex.: jogo com 3 dedos" value="${esc(p.preferences)}"></div>
-        <div class="field full"><label for="avatarFile">Avatar</label><input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp"><span class="field-hint">PNG, JPG ou WebP. A imagem fica neste navegador; limite de 1 MB.</span></div>
+        <div class="field full"><label for="avatarFile">Avatar</label><input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp"><span class="field-hint">A foto da conta Google aparece automaticamente. Se escolher outra imagem, ela substitui a foto Google só neste navegador (PNG, JPG ou WebP; até 1 MB).</span></div>
         </div><div class="divider"></div><button class="btn btn-primary" type="submit">${icon('check')} Salvar perfil</button></form></section>
         <section class="card" style="padding:17px"><div class="card-head"><div><h2>Resumo do seu perfil</h2><p>Informações do jogador, sem dados globais</p></div></div><div class="readout"><small>DISPOSITIVO PRINCIPAL</small><strong>${esc(niceDevice())}</strong></div><div class="device-readout"><div class="readout"><small>ESTILO DE JOGO</small><strong>${esc(styleName(p.style))}</strong></div><div class="readout"><small>PLANO</small><strong>Gratuito</strong></div><div class="readout"><small>CONFIGURAÇÕES</small><strong>${state.configs.length} salvas</strong></div><div class="readout"><small>REGISTROS</small><strong>${state.history.length} no histórico</strong></div></div><div class="divider"></div><button class="btn" data-go="aparelho">${icon('phone')} Atualizar aparelho</button></section></div>`;
   }
@@ -582,6 +580,14 @@
   if (mobileMenuQuery.addEventListener) mobileMenuQuery.addEventListener('change', handleMenuViewportChange);
   else mobileMenuQuery.addListener(handleMenuViewportChange);
   document.getElementById('noticeClose').addEventListener('click', () => document.querySelector('.local-notice')?.remove());
+  window.addEventListener('frostsensi:google-profile', event => {
+    googleProfile = {
+      displayName: typeof event.detail?.displayName === 'string' ? event.detail.displayName.trim() : '',
+      photoURL: typeof event.detail?.photoURL === 'string' ? event.detail.photoURL : ''
+    };
+    updateIdentity();
+    render();
+  });
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     deferredInstallPrompt = event;

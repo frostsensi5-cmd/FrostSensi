@@ -22,6 +22,12 @@ function showStatus(message, isError = false) {
   status.classList.toggle('is-error', isError);
 }
 
+function publishGoogleProfile(user) {
+  window.dispatchEvent(new CustomEvent('frostsensi:google-profile', {
+    detail: user ? { displayName: user.displayName || '', photoURL: user.photoURL || '' } : null
+  }));
+}
+
 function explainAuthError(error) {
   const messages = {
     'auth/unauthorized-domain': 'Este endereço ainda não foi autorizado nas configurações do Firebase Authentication.',
@@ -58,6 +64,7 @@ if (!isFirebaseConfigured) {
     authSdk.onAuthStateChanged(auth, user => {
       if (!user) {
         identity.textContent = '';
+        publishGoogleProfile(null);
         signInButton.disabled = false;
         showStatus('Entre com sua conta Google para continuar.');
         setMode('auth-required');
@@ -67,12 +74,14 @@ if (!isFirebaseConfigured) {
       const usedGoogle = user.providerData.some(provider => provider.providerId === 'google.com');
       if (!usedGoogle) {
         authSdk.signOut(auth).catch(() => {});
+        publishGoogleProfile(null);
         showStatus('Este site aceita somente contas Google.', true);
         setMode('auth-required');
         return;
       }
 
-      identity.textContent = user.email || user.displayName || 'Conta Google';
+      identity.textContent = user.displayName || 'Conta Google';
+      publishGoogleProfile(user);
       showStatus('Acesso liberado.');
       setMode('auth-ready');
     }, error => {

@@ -52,7 +52,7 @@ Não há meta numérica de conversão ou desempenho aprovada.
 
 ## Backend solicitado e ainda pendente
 
-- Projeto Firebase ainda não criado; Auth, Firestore e Storage ainda não configurados.
+- Auth Web está configurado para teste; Firestore ainda não foi integrado. Storage não faz parte do escopo no plano Spark.
 - Função Firebase para atualizar métricas agregadas ainda não implementada.
 - Compra, pagamento, assinatura ou validação de licença.
 - Telemetria ou analytics.

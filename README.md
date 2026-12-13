@@ -7,7 +7,7 @@
 - [PENDENCIAS-PARA-O-CLIENTE.md](./PENDENCIAS-PARA-O-CLIENTE.md) — decisões e materiais ainda necessários.
 - [FIREBASE_SETUP.md](./FIREBASE_SETUP.md) — passos para criar e conectar o Firebase.
 
-Versão responsiva para jogadores de Free Fire. A tela exige login Google e bloqueia o conteúdo sem sessão, mas a entrada ainda não pode ser ativada porque falta criar o projeto Firebase e configurar o app Web. Os dados continuam locais até a futura integração Firestore.
+Versão responsiva para jogadores de Free Fire. A tela exige login Google e bloqueia o conteúdo sem sessão. A configuração Firebase Web foi preenchida para testar a autenticação; o fluxo foi alterado para pop-up após o retorno à tela inicial. Os dados continuam locais até a integração Firestore.
 
 ## Abrir e publicar
 
@@ -32,13 +32,13 @@ Versão responsiva para jogadores de Free Fire. A tela exige login Google e bloq
 
 ## Armazenamento atual e destino solicitado
 
-Hoje, perfil, avatar, aparelho, configurações, preferências e histórico ficam no `localStorage` do navegador. O Firebase ainda não está ligado. A decisão atual é migrar para Google Auth e Firestore (e Storage para avatares, se necessário); os dados inseridos após essa integração serão enviados ao Firebase. Regras de base estão em `firestore.rules` e `storage.rules`, ainda sem implantação. Veja [FIREBASE_SETUP.md](./FIREBASE_SETUP.md) para o estado e os passos pendentes.
+Hoje, perfil, avatar, aparelho, configurações, preferências e histórico ficam no `localStorage` do navegador. Google Auth está sendo conectado; Firestore ainda não foi integrado. A foto do Google é exibida pela URL da conta; uma imagem escolhida manualmente fica local, sem Storage. Regras de base estão em `firestore.rules`, ainda sem implantação. Veja [FIREBASE_SETUP.md](./FIREBASE_SETUP.md) para o estado e os passos pendentes.
 
 GitHub Pages pode servir o código e os arquivos estáticos, enquanto Firebase fornece autenticação e banco. É necessário configurar regras de segurança no Firebase; o frontend sozinho não protege dados.
 
 ## Limites atuais
 
-O bloqueio por login já está na primeira tela, mas a autenticação Google real ainda não funciona até o projeto Firebase e o app Web serem configurados. O painel administrativo será restrito a métricas gerais para `frostsensi5@gmail.com`; ele também depende da configuração do Firebase e de uma função agregadora.
+O bloqueio por login está na primeira tela e o fluxo Google foi ajustado para pop-up. A autenticação ainda precisa ser confirmada após publicar a atualização. O painel administrativo de métricas gerais para `frostsensi5@gmail.com` ainda não existe no app e depende do Firestore e de uma função agregadora.
 
 Para vender VIP ou confirmar pagamentos, seria necessário conversar com um serviço externo e validar a compra. Isso muda o requisito de privacidade e precisa de autorização explícita do cliente; por enquanto essa função permanece desativada.
 
