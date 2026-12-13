@@ -6,17 +6,20 @@
     inicio: 'VISÃO GERAL', perfil: 'MEU PERFIL', aparelho: 'ANÁLISE DO APARELHO',
     gerador: 'GERADOR INTELIGENTE', sensibilidades: 'MINHAS SENSIBILIDADES',
     historico: 'HISTÓRICO', comparar: 'COMPARAR CONFIGURAÇÕES', vip: 'PLANOS PREVISTOS',
-    tutoriais: 'GUIAS E TUTORIAIS', central: 'CENTRAL FROST', configuracoes: 'CONFIGURAÇÕES'
+    tutoriais: 'GUIAS E TUTORIAIS', central: 'CENTRAL FROST', configuracoes: 'CONFIGURAÇÕES', admin: 'ADMINISTRAÇÃO VIP'
   };
   const blankState = () => ({
     profile: { id: makeId(), name: '', nickname: '', style: 'equilibrado', avatar: '', createdAt: new Date().toISOString(), preferences: '' },
     device: { brand: '', model: '', ram: '', processor: '', dpi: '', refresh: '', os: '' },
-    configs: [], history: [], settings: { compact: false }, currentResult: null
+    configs: [], history: [], settings: { compact: false, theme: 'dark' }, currentResult: null
   });
   let state = loadState();
   let currentPage = 'inicio';
   let compareIds = [];
-  let googleProfile = { displayName: '', photoURL: '' };
+  let googleProfile = { displayName: '', photoURL: '', vip: null };
+  let adminAllowed = false;
+  let adminUsers = [];
+  let adminVips = [];
   let deferredInstallPrompt = null;
   const view = document.getElementById('view');
 
@@ -136,10 +139,11 @@
     const pages = {
       inicio: renderHome, perfil: renderProfile, aparelho: renderDevice, gerador: renderGenerator,
       sensibilidades: renderConfigs, historico: renderHistory, comparar: renderCompare, vip: renderVip,
-      tutoriais: renderTutorials, central: renderCentral, configuracoes: renderSettings
+      tutoriais: renderTutorials, central: renderCentral, configuracoes: renderSettings, admin: renderAdmin
     };
     view.innerHTML = (pages[currentPage] || renderHome)();
     if (currentPage === 'comparar') refreshCompare();
+    if (currentPage === 'admin') loadAdminPanel();
   }
   const sidebar = document.getElementById('sidebar');
   const mobileScrim = document.getElementById('mobileScrim');
@@ -164,6 +168,7 @@
   }
   function go(page) {
     if (!pageNames[page]) return;
+    if (page === 'admin' && !adminAllowed) { toast('Acesso restrito ao administrador.', true); return; }
     currentPage = page;
     closeMobileMenu(false);
     render();
@@ -198,8 +203,12 @@
 
   function renderProfile() {
     const p = state.profile;
+    const vip = googleProfile.vip;
+    const planStatus = vipState(vip);
+    const planLabel = vip ? `${vip.plan || 'VIP'} · ${planStatus.label}` : 'Gratuito';
+    const planClass = vip && planStatus.label === 'Ativa' ? 'pill-green' : vip ? 'pill' : '';
     return `${pageHeader('conta pessoal', 'Meu perfil', 'Mantenha suas informações e preferências pessoais atualizadas.')}
-      <div class="card profile-hero">${avatarMarkup('large')}<div class="profile-hero-copy"><h2>${esc(p.name || googleProfile.displayName || 'Seu nome de jogador')}</h2><p>${esc(p.nickname ? `@${p.nickname}` : 'Defina um apelido para personalizar seu painel')} · Conta criada ${formatDate(p.createdAt)}</p><div class="account-id">ID local · ${esc(p.id.slice(0, 12).toUpperCase())}</div></div><div class="profile-badges"><span class="pill pill-muted">JOGADOR</span><span class="pill">Plano gratuito</span></div></div>
+      <div class="card profile-hero">${avatarMarkup('large')}<div class="profile-hero-copy"><h2>${esc(p.name || googleProfile.displayName || 'Seu nome de jogador')}</h2><p>${esc(p.nickname ? `@${p.nickname}` : 'Defina um apelido para personalizar seu painel')} · Conta criada ${formatDate(p.createdAt)}</p><div class="account-id">ID local · ${esc(p.id.slice(0, 12).toUpperCase())}</div></div><div class="profile-badges"><span class="pill pill-muted">JOGADOR</span><span class="pill ${planClass}">${esc(planLabel)}</span></div></div>
       <div class="section-grid two-col"><section class="card" style="padding:17px"><div class="card-head"><div><h2>Informações pessoais</h2><p>Armazenadas somente neste navegador</p></div></div><form id="profileForm"><div class="form-grid">
         <div class="field"><label for="profileName">Nome de usuário</label><input id="profileName" name="name" maxlength="40" placeholder="Como devemos chamar você?" value="${esc(p.name || googleProfile.displayName)}"></div>
         <div class="field"><label for="profileNickname">Apelido</label><input id="profileNickname" name="nickname" maxlength="24" placeholder="Seu nick no jogo" value="${esc(p.nickname)}"></div>
@@ -207,7 +216,7 @@
         <div class="field"><label for="profilePrefs">Preferências pessoais <span class="optional">(opcional)</span></label><input id="profilePrefs" name="preferences" maxlength="120" placeholder="Ex.: jogo com 3 dedos" value="${esc(p.preferences)}"></div>
         <div class="field full"><label for="avatarFile">Avatar</label><input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp"><span class="field-hint">A foto da conta Google aparece automaticamente. Se escolher outra imagem, ela substitui a foto Google só neste navegador (PNG, JPG ou WebP; até 1 MB).</span></div>
         </div><div class="divider"></div><button class="btn btn-primary" type="submit">${icon('check')} Salvar perfil</button></form></section>
-        <section class="card" style="padding:17px"><div class="card-head"><div><h2>Resumo do seu perfil</h2><p>Informações do jogador, sem dados globais</p></div></div><div class="readout"><small>DISPOSITIVO PRINCIPAL</small><strong>${esc(niceDevice())}</strong></div><div class="device-readout"><div class="readout"><small>ESTILO DE JOGO</small><strong>${esc(styleName(p.style))}</strong></div><div class="readout"><small>PLANO</small><strong>Gratuito</strong></div><div class="readout"><small>CONFIGURAÇÕES</small><strong>${state.configs.length} salvas</strong></div><div class="readout"><small>REGISTROS</small><strong>${state.history.length} no histórico</strong></div></div><div class="divider"></div><button class="btn" data-go="aparelho">${icon('phone')} Atualizar aparelho</button></section></div>`;
+        <section class="card" style="padding:17px"><div class="card-head"><div><h2>Resumo do seu perfil</h2><p>Informações do jogador, sem dados globais</p></div></div><div class="readout"><small>DISPOSITIVO PRINCIPAL</small><strong>${esc(niceDevice())}</strong></div><div class="device-readout"><div class="readout"><small>ESTILO DE JOGO</small><strong>${esc(styleName(p.style))}</strong></div><div class="readout"><small>PLANO</small><strong>${esc(planLabel)}</strong></div><div class="readout"><small>CONFIGURAÇÕES</small><strong>${state.configs.length} salvas</strong></div><div class="readout"><small>REGISTROS</small><strong>${state.history.length} no histórico</strong></div></div><div class="divider"></div><button class="btn" data-go="aparelho">${icon('phone')} Atualizar aparelho</button></section></div>`;
   }
   function styleName(style) { return ({ rush: 'Agressivo / rush', precisao: 'Precisão / controle', equilibrado: 'Equilibrado' })[style] || 'Equilibrado'; }
 
@@ -356,9 +365,12 @@
   }
 
   function renderVip() {
+    const vip = googleProfile.vip;
+    const currentPlan = vip ? `<section class="card" style="padding:17px;margin-bottom:14px"><div class="card-head"><div><h2>Seu plano atual</h2><p>Registro associado à sua conta Google</p></div><span class="pill ${vipState(vip).className}">${vipState(vip).label}</span></div><div class="device-readout"><div class="readout"><small>PLANO</small><strong>${esc(vip.plan || 'VIP')}</strong></div><div class="readout"><small>INÍCIO</small><strong>${displayDate(vip.startDate)}</strong></div><div class="readout"><small>VENCIMENTO</small><strong>${displayDate(vip.endDate, true)}</strong></div></div></section>` : '';
     return `${pageHeader('informações sobre planos', 'Planos previstos', 'Preços, benefícios e regras de assinatura ainda estão sendo definidos.')}
+      ${currentPlan}
       <section class="vip-preview card"><div class="vip-preview-heading"><span class="pill pill-muted">EM PLANEJAMENTO</span><h2>Área VIP</h2><p>Foram citados os formatos mensal, anual e vitalício.</p></div><div class="vip-format-list" aria-label="Formatos citados no planejamento"><span>Mensal</span><span>Anual</span><span>Vitalício</span></div><div class="vip-details"><h3>O que falta definir</h3><ul><li>Preço e duração de cada formato</li><li>Benefícios incluídos em cada plano</li><li>Regras de renovação e cancelamento</li></ul></div></section>
-      <div class="notice-box warn vip-local-note"><span class="n-icon" aria-hidden="true">i</span><div><strong>O aplicativo continua totalmente local.</strong> Não há compra, assinatura, validação de licença ou ativação de benefícios nesta versão.</div></div>`;
+      <div class="notice-box warn vip-local-note"><span class="n-icon" aria-hidden="true">i</span><div><strong>O registro VIP é manual.</strong> Seu plano fica associado à conta Google no Firebase. Os dados de jogo continuam neste aparelho; não há cobrança ou validação automática de compra.</div></div>`;
   }
 
   function renderTutorials() {
@@ -387,8 +399,142 @@
       <section class="card" style="padding:16px;margin-top:14px"><div class="card-head"><div><h2>Ajustes recentes</h2><p>Seus últimos registros, sem agregação com outros jogadores</p></div><button class="btn btn-quiet" data-go="historico">Ver histórico ${icon('arrow')}</button></div>${recent.length ? `<div class="activity-list">${recent.map(h => `<div class="activity-row"><span class="activity-mark">${icon('target')}</span><span class="activity-text"><strong>${esc(h.name || 'Recomendação Frost')} · geral ${esc(h.values?.general ?? '—')}</strong><small>${esc(h.deviceName || 'Aparelho não informado')} · ${formatDate(h.createdAt, true)}</small></span><span class="pill ${h.feedback==='melhorou'?'pill-green':'pill-muted'}">${esc(h.feedback || 'sem avaliação')}</span></div>`).join('')}</div>` : emptyState('Nenhum ajuste registrado', 'Gere uma recomendação para criar seu primeiro registro individual.', `<button class="btn" data-go="gerador">Abrir gerador</button>`)}</section>`;
   }
 
+  function localDateValue(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  function vipState(vip) {
+    if (!vip) return { label: 'Sem VIP', className: 'pill-muted' };
+    const today = localDateValue();
+    if (vip.startDate > today) return { label: 'Agendada', className: 'pill' };
+    if (!vip.endDate || vip.endDate >= today) return { label: 'Ativa', className: 'pill-green' };
+    return { label: 'Expirada', className: 'pill-muted' };
+  }
+  function displayDate(value, lifetime = false) {
+    if (!value) return lifetime ? 'Vitalício' : '—';
+    const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : String(value);
+  }
+  function adminRows() {
+    const vipsByUid = new Map(adminVips.map(vip => [vip.uid, vip]));
+    const userIds = new Set(adminUsers.map(user => user.uid));
+    const rows = adminUsers.map(user => ({ ...user, vip: vipsByUid.get(user.uid) || null }));
+    adminVips.filter(vip => !userIds.has(vip.uid)).forEach(vip => rows.push({ uid: vip.uid, displayName: 'Conta não encontrada', email: '—', vip }));
+    return rows;
+  }
+  function renderAdminStats() {
+    const el = document.getElementById('adminStats');
+    if (!el) return;
+    const rows = adminRows();
+    const active = rows.filter(row => vipState(row.vip).label === 'Ativa');
+    const endLimit = new Date(); endLimit.setDate(endLimit.getDate() + 7);
+    const limitValue = localDateValue(endLimit);
+    const expiring = active.filter(row => row.vip?.endDate && row.vip.endDate <= limitValue).length;
+    el.innerHTML = `<article class="card stat-card"><div class="stat-label">Contas registradas</div><div class="stat-value">${adminUsers.length}</div><div class="stat-foot">já entraram no Frost Sensi</div></article><article class="card stat-card"><div class="stat-label">VIPs ativos</div><div class="stat-value">${active.length}</div><div class="stat-foot">inclui planos vitalícios</div></article><article class="card stat-card"><div class="stat-label">Vencem em até 7 dias</div><div class="stat-value">${expiring}</div><div class="stat-foot">renovação precisa ser manual</div></article>`;
+  }
+  function renderAdminRows() {
+    const body = document.getElementById('vipTableBody');
+    if (!body) return;
+    const query = String(document.getElementById('vipSearch')?.value || '').trim().toLocaleLowerCase('pt-BR');
+    const rows = adminRows().filter(row => `${row.displayName || ''} ${row.email || ''} ${row.vip?.plan || ''}`.toLocaleLowerCase('pt-BR').includes(query));
+    if (!rows.length) {
+      body.innerHTML = `<tr><td colspan="7"><div class="admin-empty">${adminUsers.length ? 'Nenhum resultado para essa busca.' : 'Ainda não há contas registradas. Os jogadores aparecem depois de entrar com Google.'}</div></td></tr>`;
+      return;
+    }
+    body.innerHTML = rows.map(row => {
+      const vip = row.vip;
+      const status = vipState(vip);
+      return `<tr><td><strong>${esc(row.displayName || 'Jogador')}</strong></td><td>${esc(row.email || '—')}</td><td><span class="pill ${status.className}">${status.label}</span></td><td>${esc(vip?.plan || '—')}</td><td>${displayDate(vip?.startDate)}</td><td>${displayDate(vip?.endDate, Boolean(vip))}</td><td class="admin-row-actions"><button class="btn btn-quiet" type="button" data-action="edit-vip" data-id="${esc(row.uid)}">${vip ? 'Editar' : 'Adicionar VIP'}</button>${vip ? `<button class="btn btn-danger" type="button" data-action="remove-vip" data-id="${esc(row.uid)}">Remover</button>` : ''}</td></tr>`;
+    }).join('');
+  }
+  function renderAdmin() {
+    const today = localDateValue();
+    return `${pageHeader('ACESSO RESTRITO', 'Administração VIP', 'Gerencie planos, datas de início e vencimento. Somente a conta administradora pode alterar esses registros.')}
+      <div class="stat-grid admin-stats" id="adminStats"><article class="card stat-card"><div class="stat-label">Contas registradas</div><div class="stat-value">—</div><div class="stat-foot">carregando</div></article><article class="card stat-card"><div class="stat-label">VIPs ativos</div><div class="stat-value">—</div><div class="stat-foot">carregando</div></article><article class="card stat-card"><div class="stat-label">Vencem em até 7 dias</div><div class="stat-value">—</div><div class="stat-foot">carregando</div></article></div>
+      <section class="card admin-vip-form"><div class="card-head"><div><h2>Conceder ou ajustar VIP</h2><p>Escolha uma conta já cadastrada, informe o plano e defina as datas.</p></div><span class="pill">ADMIN</span></div><form id="vipForm"><div class="form-grid admin-form-grid"><div class="field"><label for="vipUser">Jogador</label><select id="vipUser" name="uid" required><option value="">Carregando contas…</option></select></div><div class="field"><label for="vipPlan">Plano</label><input id="vipPlan" name="plan" maxlength="60" required placeholder="Ex.: VIP mensal"></div><div class="field"><label for="vipStartDate">Início</label><input id="vipStartDate" name="startDate" type="date" required value="${today}"></div><div class="field"><label for="vipEndDate">Vencimento</label><input id="vipEndDate" name="endDate" type="date"><span class="field-hint">Deixe em branco para um VIP sem vencimento.</span></div></div><div class="admin-form-actions"><button class="btn btn-primary" type="submit">Salvar VIP</button><button class="btn" type="button" data-action="clear-vip-form">Limpar formulário</button></div></form><p class="micro" id="adminDataStatus" role="status" aria-live="polite">Carregando contas e planos do Firestore…</p></section>
+      <section class="card admin-vip-list"><div class="card-head"><div><h2>Contas e planos VIP</h2><p>Inclui VIP ativo, agendado, vencido e contas sem VIP.</p></div><button class="btn btn-quiet" type="button" data-action="refresh-admin">Atualizar lista ${icon('arrow')}</button></div><div class="field admin-search"><label for="vipSearch">Buscar por nome, e-mail ou plano</label><input id="vipSearch" type="search" placeholder="Digite para filtrar"></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Jogador</th><th>E-mail</th><th>Status</th><th>Plano</th><th>Começou</th><th>Vence</th><th>Ações</th></tr></thead><tbody id="vipTableBody"><tr><td colspan="7"><div class="admin-empty">Carregando…</div></td></tr></tbody></table></div></section>`;
+  }
+  async function loadAdminPanel() {
+    const message = document.getElementById('adminDataStatus');
+    if (!adminAllowed || !window.FrostSensiFirebase?.isAdmin) {
+      if (message) message.textContent = 'Esta área é exclusiva da conta administradora.';
+      return;
+    }
+    if (message) message.textContent = 'Carregando contas e planos do Firestore…';
+    try {
+      const data = await window.FrostSensiFirebase.loadAdminData();
+      adminUsers = data.users.sort((a, b) => String(a.displayName || '').localeCompare(String(b.displayName || ''), 'pt-BR'));
+      adminVips = data.vips;
+      const select = document.getElementById('vipUser');
+      if (select) {
+        const previous = select.value;
+        select.innerHTML = `<option value="">Selecione uma conta</option>${adminUsers.map(user => `<option value="${esc(user.uid)}">${esc(user.displayName || 'Jogador')} · ${esc(user.email || 'sem e-mail')}</option>`).join('')}`;
+        if (adminUsers.some(user => user.uid === previous)) select.value = previous;
+      }
+      renderAdminStats();
+      renderAdminRows();
+      if (message) message.textContent = 'Lista atualizada. Contas novas aparecem depois do primeiro login Google.';
+    } catch (error) {
+      console.error('O painel VIP não conseguiu consultar o Firestore.', error);
+      if (message) message.textContent = 'Não foi possível carregar os dados. Confira se o Cloud Firestore foi criado e se as regras firestore.rules foram publicadas.';
+      const body = document.getElementById('vipTableBody');
+      if (body) body.innerHTML = `<tr><td colspan="7"><div class="admin-empty">O painel precisa da conexão com o Firestore.</div></td></tr>`;
+    }
+  }
+  async function saveVip(form) {
+    if (!adminAllowed || !window.FrostSensiFirebase?.isAdmin) { toast('Acesso restrito ao administrador.', true); return; }
+    const data = new FormData(form);
+    const uid = String(data.get('uid') || '');
+    const plan = String(data.get('plan') || '').trim();
+    const startDate = String(data.get('startDate') || '');
+    const endDate = String(data.get('endDate') || '');
+    if (!uid || !plan || !startDate) { toast('Preencha jogador, plano e data de início.', true); return; }
+    if (endDate && endDate < startDate) { toast('A data de vencimento precisa ser igual ou posterior ao início.', true); return; }
+    try {
+      await window.FrostSensiFirebase.setVip(uid, { plan, startDate, endDate });
+      await loadAdminPanel();
+      toast('VIP salvo com sucesso.');
+    } catch (error) {
+      console.error('Não foi possível salvar o VIP.', error);
+      toast('Não foi possível salvar. Confira as regras do Firestore e tente novamente.', true);
+    }
+  }
+  function editVip(uid) {
+    const user = adminUsers.find(item => item.uid === uid);
+    if (!user) return;
+    const vip = adminVips.find(item => item.uid === uid);
+    const select = document.getElementById('vipUser');
+    if (select) select.value = uid;
+    document.getElementById('vipPlan').value = vip?.plan || '';
+    document.getElementById('vipStartDate').value = vip?.startDate || localDateValue();
+    document.getElementById('vipEndDate').value = vip?.endDate || '';
+    document.getElementById('vipForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.getElementById('vipPlan')?.focus({ preventScroll: true });
+  }
+  async function removeVip(uid) {
+    if (!adminAllowed || !window.FrostSensiFirebase?.isAdmin) { toast('Acesso restrito ao administrador.', true); return; }
+    const user = adminUsers.find(item => item.uid === uid);
+    if (!window.confirm(`Remover o VIP de ${user?.displayName || user?.email || 'esta conta'}?`)) return;
+    try {
+      await window.FrostSensiFirebase.removeVip(uid);
+      await loadAdminPanel();
+      toast('VIP removido.');
+    } catch (error) {
+      console.error('Não foi possível remover o VIP.', error);
+      toast('Não foi possível remover. Confira as regras do Firestore e tente novamente.', true);
+    }
+  }
+  function applyTheme() {
+    const theme = state.settings.theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#070b13' : '#f2f8fc');
+  }
+
   function renderSettings() {
-    return `${pageHeader('preferências e dados', 'Configurações', 'Seus dados ficam neste aparelho e não são enviados pelo app. Administre seu backup e o uso offline.')}
+    return `${pageHeader('preferências e dados', 'Configurações', 'Dados de jogo, configurações e histórico ficam neste aparelho. O login Google e os registros VIP são guardados no Firebase.')}
+      <section class="card theme-card"><div class="card-head"><div><h2>Aparência do site</h2><p>Escolha o tema que prefere neste aparelho.</p></div><span class="pill">TEMA</span></div><div class="theme-options"><button class="btn theme-choice ${state.settings.theme === 'light' ? 'selected' : ''}" type="button" data-action="set-theme" data-theme-choice="light" aria-pressed="${state.settings.theme === 'light'}"><span aria-hidden="true">☀</span> Modo claro</button><button class="btn theme-choice ${state.settings.theme !== 'light' ? 'selected' : ''}" type="button" data-action="set-theme" data-theme-choice="dark" aria-pressed="${state.settings.theme !== 'light'}"><span aria-hidden="true">◐</span> Modo escuro</button></div></section>
       <div class="section-grid two-col"><section class="card" style="padding:17px"><div class="card-head"><div><h2>Dados e cópias de segurança</h2><p>Exportar ou restaurar arquivos neste próprio dispositivo</p></div></div><div class="readout"><small>ARMAZENAMENTO</small><strong>Navegador do aparelho · localStorage</strong></div><div class="device-readout"><div class="readout"><small>PERFIL</small><strong>${state.profile.name ? 'Configurado' : 'Ainda não configurado'}</strong></div><div class="readout"><small>CONFIGURAÇÕES</small><strong>${state.configs.length}</strong></div><div class="readout"><small>HISTÓRICO</small><strong>${state.history.length}</strong></div><div class="readout"><small>AVATAR</small><strong>${state.profile.avatar ? 'Salvo neste aparelho' : 'Nenhum'}</strong></div></div><div class="divider"></div><input id="importFile" type="file" accept="application/json,.json" hidden><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-action="export">Exportar backup JSON</button><button class="btn" data-action="import">Restaurar backup JSON</button><button class="btn btn-danger" data-action="reset">Apagar dados locais</button></div><p class="micro" style="margin-top:12px">O backup não é enviado para lugar algum. Guarde o arquivo com cuidado. Limpar os dados do navegador pode apagar seu perfil e histórico. Os dados não são criptografados; outra pessoa com acesso ao mesmo perfil do navegador também pode abri-los.</p></section>
       <section class="card" style="padding:17px"><div class="card-head"><div><h2>Usar no celular</h2><p>Instalação opcional como aplicativo web</p></div><span class="pill pill-green">PWA</span></div><div class="signal-list"><div class="signal-row"><span class="signal-dot"></span><div><strong>Instalar no Android</strong><small>Abra no Chrome. Quando disponível, use o botão abaixo; também pode instalar pelo menu do navegador.</small></div></div><div class="signal-row"><span class="signal-dot"></span><div><strong>Adicionar no iPhone</strong><small>Abra no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.</small></div></div><div class="signal-row"><span class="signal-dot"></span><div><strong>Abrir sem internet</strong><small>Depois da primeira abertura online e do cache do app, as telas e os dados locais funcionam offline neste navegador.</small></div></div></div><div class="divider"></div><button class="btn btn-primary" data-action="install-app">Instalar Frost Sensi</button><div class="notice-box" style="margin-top:12px"><span class="n-icon">${icon('info')}</span><div>O GitHub Pages entrega os arquivos públicos do app. A instalação adiciona o site à tela inicial; o manifesto descreve o nome, os ícones e a aparência do app.</div></div></section></div>`;
   }
@@ -490,6 +636,11 @@
     else if (kind === 'export') exportData();
     else if (kind === 'import') document.getElementById('importFile')?.click();
     else if (kind === 'install-app') installApp();
+    else if (kind === 'set-theme') { state.settings.theme = action.dataset.themeChoice === 'light' ? 'light' : 'dark'; applyTheme(); persist(); render(); toast(state.settings.theme === 'light' ? 'Modo claro ativado.' : 'Modo escuro ativado.'); }
+    else if (kind === 'refresh-admin') loadAdminPanel();
+    else if (kind === 'edit-vip') editVip(id);
+    else if (kind === 'remove-vip') removeVip(id);
+    else if (kind === 'clear-vip-form') { const form = document.getElementById('vipForm'); form?.reset(); if (document.getElementById('vipStartDate')) document.getElementById('vipStartDate').value = localDateValue(); }
     else if (kind === 'reset') resetData();
   });
 
@@ -506,6 +657,7 @@
       persist(); render(); toast('Dados do aparelho salvos.');
     }
     if (event.target.id === 'generatorForm') { event.preventDefault(); onGenerate(event.target); }
+    if (event.target.id === 'vipForm') { event.preventDefault(); saveVip(event.target); }
   });
 
   document.addEventListener('change', event => {
@@ -517,6 +669,10 @@
       const reader = new FileReader(); reader.onload = () => { state.profile.avatar = String(reader.result || ''); if (persist()) { render(); toast('Avatar atualizado.'); } }; reader.readAsDataURL(file);
     }
     if (event.target.id === 'importFile') importDataFile(event.target.files?.[0]);
+  });
+
+  document.addEventListener('input', event => {
+    if (event.target.id === 'vipSearch') renderAdminRows();
   });
 
   function exportData() {
@@ -545,6 +701,7 @@
           settings: { ...defaults.settings, ...(data.settings || {}) },
           currentResult: data.currentResult && typeof data.currentResult === 'object' ? data.currentResult : null
         };
+        applyTheme();
         compareIds = [];
         if (persist()) { go('inicio'); toast('Backup restaurado neste dispositivo.'); }
       } catch {
@@ -555,7 +712,7 @@
   }
   function resetData() {
     if (!window.confirm('Apagar perfil, aparelho, configurações e histórico deste navegador? Esta ação não pode ser desfeita.')) return;
-    state = blankState(); compareIds = []; persist(); go('inicio'); toast('Dados locais apagados.');
+    state = blankState(); compareIds = []; applyTheme(); persist(); go('inicio'); toast('Dados locais apagados.');
   }
 
   menuToggle.addEventListener('click', () => {
@@ -583,8 +740,12 @@
   window.addEventListener('frostsensi:google-profile', event => {
     googleProfile = {
       displayName: typeof event.detail?.displayName === 'string' ? event.detail.displayName.trim() : '',
-      photoURL: typeof event.detail?.photoURL === 'string' ? event.detail.photoURL : ''
+      photoURL: typeof event.detail?.photoURL === 'string' ? event.detail.photoURL : '',
+      vip: event.detail?.vip && typeof event.detail.vip === 'object' ? event.detail.vip : null
     };
+    adminAllowed = Boolean(event.detail?.isAdmin);
+    document.getElementById('adminNav').hidden = !adminAllowed;
+    if (!adminAllowed && currentPage === 'admin') currentPage = 'inicio';
     updateIdentity();
     render();
   });
@@ -597,6 +758,7 @@
     toast('Frost Sensi instalado neste aparelho.');
   });
   document.getElementById('today').textContent = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }).format(new Date()).toUpperCase();
+  applyTheme();
   syncMobileMenu();
   updateIdentity(); render();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

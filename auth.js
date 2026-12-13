@@ -6,6 +6,7 @@ const signInButton = document.getElementById('googleSignIn');
 const status = document.getElementById('authStatus');
 const identity = document.getElementById('authUserLabel');
 const signOutButton = document.getElementById('signOut');
+const adminNav = document.getElementById('adminNav');
 
 function setMode(mode) {
   document.body.classList.remove('auth-pending', 'auth-required', 'auth-ready');
@@ -22,9 +23,9 @@ function showStatus(message, isError = false) {
   status.classList.toggle('is-error', isError);
 }
 
-function publishGoogleProfile(user) {
+function publishGoogleProfile(user, isAdmin = false, vip = null) {
   window.dispatchEvent(new CustomEvent('frostsensi:google-profile', {
-    detail: user ? { displayName: user.displayName || '', photoURL: user.photoURL || '' } : null
+    detail: user ? { displayName: user.displayName || '', photoURL: user.photoURL || '', isAdmin, vip } : null
   }));
 }
 
@@ -46,12 +47,14 @@ if (!isFirebaseConfigured) {
 } else {
   try {
     showStatus('Conectando ao Firebase Authentication…');
-    const [appSdk, authSdk] = await Promise.all([
+    const [appSdk, authSdk, firestoreSdk] = await Promise.all([
       import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js'),
-      import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js')
+      import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js'),
+      import('https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js')
     ]);
     const firebaseApp = appSdk.initializeApp(firebaseConfig);
     const auth = authSdk.getAuth(firebaseApp);
+    const db = firestoreSdk.getFirestore(firebaseApp);
     const googleProvider = new authSdk.GoogleAuthProvider();
     googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -61,9 +64,50 @@ if (!isFirebaseConfigured) {
     showStatus('Entre com sua conta Google para continuar.');
     setMode('auth-required');
 
-    authSdk.onAuthStateChanged(auth, user => {
+    function makeAdminApi(user, isAdmin) {
+      const api = {
+        isAdmin,
+        async loadOwnVip() {
+          const snapshot = await firestoreSdk.getDoc(firestoreSdk.doc(db, 'vipEntitlements', user.uid));
+          return snapshot.exists() ? { uid: user.uid, ...snapshot.data() } : null;
+        }
+      };
+      if (!isAdmin) return api;
+      return {
+        ...api,
+        async loadAdminData() {
+          const [usersSnapshot, vipSnapshot] = await Promise.all([
+            firestoreSdk.getDocs(firestoreSdk.collection(db, 'userDirectory')),
+            firestoreSdk.getDocs(firestoreSdk.collection(db, 'vipEntitlements'))
+          ]);
+          return {
+            users: usersSnapshot.docs.map(item => ({ uid: item.id, ...item.data() })),
+            vips: vipSnapshot.docs.map(item => ({ uid: item.id, ...item.data() }))
+          };
+        },
+        async setVip(userUid, entitlement) {
+          await firestoreSdk.setDoc(firestoreSdk.doc(db, 'vipEntitlements', userUid), {
+            uid: userUid,
+            plan: entitlement.plan.trim(),
+            startDate: entitlement.startDate,
+            endDate: entitlement.endDate || '',
+            updatedAt: firestoreSdk.serverTimestamp(),
+            updatedBy: user.uid
+          });
+          if (userUid === user.uid) publishGoogleProfile(user, isAdmin, { uid: userUid, ...entitlement });
+        },
+        async removeVip(userUid) {
+          await firestoreSdk.deleteDoc(firestoreSdk.doc(db, 'vipEntitlements', userUid));
+          if (userUid === user.uid) publishGoogleProfile(user, isAdmin, null);
+        }
+      };
+    }
+
+    authSdk.onAuthStateChanged(auth, async user => {
       if (!user) {
         identity.textContent = '';
+        window.FrostSensiFirebase = null;
+        adminNav.hidden = true;
         publishGoogleProfile(null);
         signInButton.disabled = false;
         showStatus('Entre com sua conta Google para continuar.');
@@ -74,16 +118,39 @@ if (!isFirebaseConfigured) {
       const usedGoogle = user.providerData.some(provider => provider.providerId === 'google.com');
       if (!usedGoogle) {
         authSdk.signOut(auth).catch(() => {});
+        window.FrostSensiFirebase = null;
+        adminNav.hidden = true;
         publishGoogleProfile(null);
         showStatus('Este site aceita somente contas Google.', true);
         setMode('auth-required');
         return;
       }
 
+      const isAdmin = String(user.email || '').trim().toLowerCase() === 'frostsensi5@gmail.com' && user.emailVerified;
+      window.FrostSensiFirebase = makeAdminApi(user, isAdmin);
+      adminNav.hidden = !isAdmin;
       identity.textContent = user.displayName || 'Conta Google';
-      publishGoogleProfile(user);
+      publishGoogleProfile(user, isAdmin);
+      window.FrostSensiFirebase.loadOwnVip().then(vip => {
+        if (auth.currentUser?.uid === user.uid) publishGoogleProfile(user, isAdmin, vip);
+      }).catch(error => {
+        console.warn('Não foi possível consultar o plano VIP da conta.', error);
+      });
       showStatus('Acesso liberado.');
       setMode('auth-ready');
+
+      if (user.email && user.emailVerified) {
+        try {
+          await firestoreSdk.setDoc(firestoreSdk.doc(db, 'userDirectory', user.uid), {
+            uid: user.uid,
+            email: user.email,
+            displayName: user.displayName || '',
+            updatedAt: firestoreSdk.serverTimestamp()
+          }, { merge: true });
+        } catch (error) {
+          console.warn('Perfil não foi registrado no diretório do Frost Sensi.', error);
+        }
+      }
     }, error => {
       setMode('auth-required');
       showStatus(explainAuthError(error), true);

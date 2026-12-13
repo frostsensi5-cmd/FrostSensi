@@ -7,7 +7,7 @@
 - [PENDENCIAS-PARA-O-CLIENTE.md](./PENDENCIAS-PARA-O-CLIENTE.md) — decisões e materiais ainda necessários.
 - [FIREBASE_SETUP.md](./FIREBASE_SETUP.md) — passos para criar e conectar o Firebase.
 
-Versão responsiva para jogadores de Free Fire. A tela exige login Google e bloqueia o conteúdo sem sessão. A configuração Firebase Web foi preenchida para testar a autenticação; o fluxo foi alterado para pop-up após o retorno à tela inicial. Os dados continuam locais até a integração Firestore.
+Versão responsiva para jogadores de Free Fire. A tela exige login Google e bloqueia o conteúdo sem sessão. O tema claro/escuro pode ser escolhido em Configurações. O painel de administração permite gerenciar VIPs para `frostsensi5@gmail.com`.
 
 ## Abrir e publicar
 
@@ -15,7 +15,7 @@ Versão responsiva para jogadores de Free Fire. A tela exige login Google e bloq
 - O projeto pode ser publicado no GitHub Pages: coloque o conteúdo desta pasta na raiz de publicação do repositório ou em uma pasta `docs`, conforme a configuração escolhida.
 - Os caminhos são relativos, então o site pode funcionar tanto no domínio principal quanto em um endereço de projeto do GitHub Pages.
 - Na primeira visita, o navegador baixa os arquivos estáticos da hospedagem. Depois que o cache do aplicativo for instalado, as telas podem abrir offline.
-- O frontend pode continuar estático no GitHub Pages. Quando Firebase for configurado, perfil, aparelho, sensibilidades e histórico serão enviados ao Firebase para sincronização.
+- O frontend pode continuar estático no GitHub Pages. Firebase é usado para autenticação, diretório de contas e concessões VIP; dados de jogo continuam no navegador.
 
 ## O que está incluído
 
@@ -25,22 +25,24 @@ Versão responsiva para jogadores de Free Fire. A tela exige login Google e bloq
 - Biblioteca local com edição, renomeação, favoritos, exclusão e comparação.
 - Histórico e feedback individuais no mesmo navegador.
 - Central Frost pessoal; o indicador mede cobertura de dados preenchidos, não chance de sucesso.
-- Área VIP somente informativa. O app não cobra nem confirma compras ou licenças.
+- Administração VIP com nome, e-mail, plano, data de início, vencimento, status e métricas gerais. Concessões são manuais; o app não cobra nem confirma pagamentos.
+- O plano atribuído aparece também no perfil do jogador e na página de planos.
+- Temas claro e escuro, salvos no aparelho.
 - Backup JSON para exportar e restaurar dados no mesmo aparelho ou manualmente em outro.
 - PWA com `manifest.json`, ação de instalação compatível com Android e instruções para iPhone, além de cache dos arquivos estáticos.
 - Créditos exibidos: patrocínio Egoísta, criador Oliver Manoel e parceria Pegasus Websites.
 
 ## Armazenamento atual e destino solicitado
 
-Hoje, perfil, avatar, aparelho, configurações, preferências e histórico ficam no `localStorage` do navegador. Google Auth está sendo conectado; Firestore ainda não foi integrado. A foto do Google é exibida pela URL da conta; uma imagem escolhida manualmente fica local, sem Storage. Regras de base estão em `firestore.rules`, ainda sem implantação. Veja [FIREBASE_SETUP.md](./FIREBASE_SETUP.md) para o estado e os passos pendentes.
+Perfil, avatar enviado manualmente, aparelho, configurações, preferências e histórico ficam no `localStorage` do navegador. Firebase mantém o login Google, o diretório mínimo de contas e os registros VIP em `userDirectory` e `vipEntitlements`. A foto Google é exibida pela URL do provedor, sem Firebase Storage. As regras preparadas em `firestore.rules` precisam ser publicadas no projeto. Veja [FIREBASE_SETUP.md](./FIREBASE_SETUP.md) para instruções.
 
-GitHub Pages pode servir o código e os arquivos estáticos, enquanto Firebase fornece autenticação e banco. É necessário configurar regras de segurança no Firebase; o frontend sozinho não protege dados.
+GitHub Pages serve o código estático, enquanto Firebase fornece autenticação e Firestore. O painel VIP usa Firestore no plano Spark e não depende de Storage ou Cloud Functions. As regras no Firebase são essenciais: esconder o botão na interface não protege os dados.
 
 ## Limites atuais
 
-O bloqueio por login está na primeira tela e o fluxo Google foi ajustado para pop-up. A autenticação ainda precisa ser confirmada após publicar a atualização. O painel administrativo de métricas gerais para `frostsensi5@gmail.com` ainda não existe no app e depende do Firestore e de uma função agregadora.
+O bloqueio por login está na primeira tela e o fluxo Google usa pop-up. O painel VIP está implementado, mas depende da criação do Firestore e da publicação de `firestore.rules`. As contas entram na lista depois do primeiro login após a implantação.
 
-Para vender VIP ou confirmar pagamentos, seria necessário conversar com um serviço externo e validar a compra. Isso muda o requisito de privacidade e precisa de autorização explícita do cliente; por enquanto essa função permanece desativada.
+O painel registra concessões feitas manualmente. Para vender VIP ou confirmar pagamentos, será necessário conectar um fluxo de cobrança e validar a compra; essa função não está implementada.
 
 ## Regra inicial do gerador
 

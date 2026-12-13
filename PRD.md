@@ -6,11 +6,11 @@
 
 ## Visão geral
 
-Frost Sensi é um painel web para jogadores de Free Fire registrarem o próprio aparelho, testarem ajustes de sensibilidade e guardarem configurações e resultados. O frontend pode ser hospedado em site estático; a decisão atual é usar Google Auth e Firebase para sincronizar dados.
+Frost Sensi é um painel web para jogadores de Free Fire registrarem o próprio aparelho, testarem ajustes de sensibilidade e guardarem configurações e resultados. O frontend pode ser hospedado em site estático; Google Auth identifica a conta e Firebase guarda as concessões VIP, enquanto os dados de jogo ficam no navegador.
 
 ## Problema e proposta de valor
 
-O jogador quer organizar tentativas de ajuste sem depender de uma conta ou de sincronização remota. O Frost Sensi oferece uma sequência individual: informar sintomas e dados opcionais do aparelho, receber uma sugestão baseada em regras visíveis, testar no modo de treinamento e guardar ou comparar os valores.
+O jogador quer organizar tentativas de ajuste no aparelho. O Frost Sensi oferece uma sequência individual: informar sintomas e dados opcionais do aparelho, receber uma sugestão baseada em regras visíveis, testar no modo de treinamento e guardar ou comparar os valores.
 
 As sugestões são pontos de partida para teste. O projeto não afirma que os valores garantem desempenho ou que foram gerados por IA.
 
@@ -19,13 +19,13 @@ As sugestões são pontos de partida para teste. O projeto não afirma que os va
 - **Público principal:** jogadores de Free Fire que usam celular e desejam registrar ajustes pessoais.
 - **Contexto:** navegador móvel ou desktop; o cache PWA pode manter a interface disponível offline após a primeira visita.
 - **Conta:** a primeira tela deverá oferecer login somente com Google.
-- **Administrador:** `frostsensi5@gmail.com`, com acesso somente a métricas gerais agregadas; sem abrir perfis individuais.
+- **Administrador:** `frostsensi5@gmail.com`, pode ver o diretório mínimo de contas e conceder, editar ou remover VIP. Não acessa dados de jogo dos usuários.
 
 ## Objetivos
 
 - Facilitar o registro, teste e comparação de sensibilidades pessoais.
 - Tornar claros os limites das sugestões, da leitura do aparelho e do armazenamento de dados.
-- Funcionar em hospedagem estática, incluindo GitHub Pages, sincronizar dados no Firebase e adaptar a interface a telas pequenas.
+- Funcionar em hospedagem estática, incluindo GitHub Pages, usar Firebase para login e VIP e adaptar a interface a telas pequenas.
 
 Não há meta numérica de conversão ou desempenho aprovada.
 
@@ -45,19 +45,21 @@ Não há meta numérica de conversão ou desempenho aprovada.
 - Histórico e feedback individuais.
 - Guias escritos, Central Frost individual e backup JSON.
 - PWA com `manifest.json`, ação de instalação e cache dos arquivos estáticos para uso offline após a primeira visita online.
-- Login Google e sincronização Firebase fazem parte do escopo atualizado, mas dependem da criação do projeto e da configuração pública do app Web.
+- Login Google e registros VIP/diretório de contas no Firestore fazem parte do escopo; dependem da criação do projeto e da publicação das regras.
+- Perfil de jogo, aparelho, sensibilidades e histórico permanecem locais nesta versão.
+- Painel administrativo VIP com contas, status, plano, data de início, vencimento e contagens gerais.
+- Tema claro e escuro, com preferência guardada neste aparelho.
 - Página informativa “Planos previstos”, sem checkout ou ativação de benefícios.
 - Identidade oficial fornecida: logo Frost Sensi, preto, azul elétrico e tons de gelo.
 - Créditos conforme solicitação: patrocínio Egoísta, criador Oliver Manoel e parceria Pegasus Websites.
 
 ## Backend solicitado e ainda pendente
 
-- Auth Web está configurado para teste; Firestore ainda não foi integrado. Storage não faz parte do escopo no plano Spark.
-- Função Firebase para atualizar métricas agregadas ainda não implementada.
+- Firestore e regras precisam ser publicados no projeto Firebase. Storage e Cloud Functions não fazem parte do escopo do painel VIP.
 - Compra, pagamento, assinatura ou validação de licença.
 - Telemetria ou analytics.
 
-O requisito de armazenamento exclusivamente local foi substituído pela decisão mais recente de sincronizar no Firebase. O aviso de privacidade precisa refletir esse envio antes da publicação.
+O login, nome/e-mail Google e registros VIP usam Firebase. Dados de jogo continuam no aparelho; o aviso de privacidade deve refletir esse escopo antes da publicação.
 
 ## Mapa de telas
 
@@ -72,6 +74,7 @@ O requisito de armazenamento exclusivamente local foi substituído pela decisão
 - Guias e tutoriais
 - Central Frost
 - Configurações e backup
+- Administração VIP (somente administrador)
 
 ## Direção de arte e conteúdo
 
@@ -83,20 +86,23 @@ O requisito de armazenamento exclusivamente local foi substituído pela decisão
 
 ## Requisitos funcionais
 
-- Até o Firebase ser configurado, esta versão guarda perfil, aparelho, avatar, configurações, avaliações e histórico no navegador.
-- Após a integração, os dados da conta deverão sincronizar no Firebase com acesso isolado pelo UID e regras de segurança no servidor.
+- Perfil, aparelho, avatar manual, configurações, avaliações e histórico ficam no navegador.
+- O Firestore guarda `userDirectory/{uid}` e `vipEntitlements/{uid}`. As regras separam acesso do jogador e do administrador.
+- Somente a conta administradora verificada pode consultar a lista de contas e gerenciar concessões VIP.
+- O administrador pode atribuir nome do plano, início e fim; fim vazio representa VIP sem vencimento.
 - Login deverá usar somente o provedor Google.
 - Backup exporta e restaura um arquivo JSON manualmente no dispositivo.
 - O gerador respeita os limites definidos e apresenta os critérios usados.
 - A página de planos não pode sugerir que existe uma compra ativa.
+- A interface deve permitir alternar entre tema claro e escuro e manter a escolha neste aparelho.
 - O menu e os fluxos principais precisam continuar utilizáveis por teclado e toque.
 
 ## Requisitos não funcionais e estados
 
-- HTML, CSS, JavaScript Vanilla, SVG e arquivos locais; sem dependências remotas.
+- HTML, CSS, JavaScript Vanilla, SVG e arquivos locais; Firebase SDK é carregado do CDN oficial para Auth e Firestore.
 - Caminhos relativos compatíveis com publicação na raiz ou em subpasta do GitHub Pages.
 - Interface responsiva, foco visível, link para pular ao conteúdo, áreas de toque amplas e respeito a `prefers-reduced-motion`.
-- Estados de vazio, erro, sucesso e confirmação devem explicar o próximo passo sem afirmar que houve sincronização ou envio remoto.
+- Estados de vazio, erro, sucesso e confirmação devem explicar o próximo passo e indicar com clareza os dados que usam Firebase.
 - Limites do `localStorage`, perda de dados ao limpar o navegador e ausência de criptografia adicional devem ser documentados.
 
 ## SEO e distribuição
@@ -108,8 +114,8 @@ O requisito de armazenamento exclusivamente local foi substituído pela decisão
 ## Arquitetura e integrações
 
 - Aplicação estática: `index.html`, `style.css`, `frost-brand.css`, `auth.css`, `auth.js`, `firebase-config.js`, `script.js`, `manifest.json`, `sw.js` e assets locais.
-- `localStorage` guarda os dados pessoais; service worker guarda os arquivos da interface no cache do navegador.
-- Nenhum provedor de pagamento, API, analytics ou serviço de conta está configurado.
+- `localStorage` guarda os dados de jogo; Firestore guarda diretório mínimo de contas e registros VIP; service worker guarda os arquivos da interface no cache do navegador.
+- Nenhum provedor de pagamento ou analytics está configurado.
 
 ## Riscos e dependências
 

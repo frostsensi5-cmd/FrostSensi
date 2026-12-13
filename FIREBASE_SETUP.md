@@ -1,46 +1,46 @@
-# Frost Sensi — preparação do Firebase
+# Frost Sensi — conectar e configurar o Firebase
 
-## Decisões recebidas
+## O que o app envia ao Firebase
 
-- Login somente com Google.
-- E-mail único do administrador: `frostsensi5@gmail.com`.
-- O painel administrativo poderá ver apenas métricas gerais, sem abrir perfis individuais.
-- Dados pessoais e configurações devem sincronizar pelo Firebase.
-- A interface pode ser hospedada no GitHub Pages; o frontend continua estático.
-- A tela de login Google e o bloqueio de entrada já estão no app. A configuração Web já foi preenchida localmente e o usuário conseguiu concluir o fluxo Google, mas ainda relatou retorno à tela de entrada. O código foi trocado para pop-up e precisa ser publicado/confirmado no endereço final. Firestore ainda não está ligado ao app.
+- O login usa apenas Google Authentication.
+- `userDirectory/{uid}` guarda UID, e-mail, nome Google e data de atualização. O painel administrativo usa esse diretório para localizar contas.
+- `vipEntitlements/{uid}` guarda plano, início, vencimento, data de atualização e UID do administrador que fez a alteração.
+- Perfil de jogo, dados do aparelho, sensibilidades, configurações, avatar enviado manualmente e histórico continuam apenas no navegador. A foto do Google é exibida pela URL fornecida pelo provedor e não é carregada no Storage.
+- Não há Cloud Storage nem Cloud Functions nessa versão. A lista e as métricas do painel VIP são calculadas a partir das duas coleções acima e podem funcionar no plano Spark.
 
-## O que falta criar no Firebase Console
+## Configuração no Firebase Console
 
-1. Criar um projeto Firebase para o Frost Sensi e registrar um app Web.
-2. Em **Authentication → Sign-in method**, ativar apenas o provedor **Google**.
-3. Em **Authentication → Settings → Authorized domains**, adicionar o domínio do GitHub Pages depois de definir o endereço de publicação.
-4. Criar um banco **Cloud Firestore**.
-5. Publicar `firestore.rules`, que limita cada jogador ao próprio UID e dá à conta administradora leitura apenas do documento agregado.
-6. Implantar a Cloud Function agregadora se as métricas gerais do painel forem mantidas. Métricas iniciais propostas: total de contas, pessoas ativas nos últimos 30 dias e totais de sensibilidades/histórico.
+1. Crie um projeto Firebase e registre um app Web.
+2. Em **Authentication → Sign-in method**, ative o provedor **Google**.
+3. Em **Authentication → Settings → Authorized domains**, autorize o domínio final do GitHub Pages. Para um site de projeto, autorize `usuario.github.io`; confira também o caminho publicado.
+4. Crie o banco **Cloud Firestore**.
+5. Publique as regras de `firestore.rules` com Firebase CLI ou copie-as para **Firestore → Rules** no Console.
+6. Copie `apiKey`, `authDomain`, `projectId` e `appId` da configuração pública do app Web para `firebase-config.js`.
 
-## Configuração necessária para conectar o site
+Os valores da configuração Web identificam o app público. Não compartilhe nem coloque no frontend uma chave de service account, chave privada ou segredo de servidor.
 
-No registro do app Web, copiar somente a configuração pública mostrada pelo Firebase: `apiKey`, `authDomain`, `projectId` e `appId`. Esses valores identificam o app Web e não são uma chave de service account. Nunca compartilhar chave privada, JSON de service account ou segredo de servidor.
+## Acesso ao painel VIP
 
-Depois de criar o projeto, informar também o endereço previsto do GitHub Pages (por exemplo, `usuario.github.io` ou `usuario.github.io/repositorio`) para que o domínio seja autorizado e os caminhos relativos sejam conferidos.
+O menu **Administração VIP** aparece para a conta verificada `frostsensi5@gmail.com`. O painel permite conceder, editar e remover VIP e lista nome, e-mail, status, plano, data de início e vencimento. Uma data final vazia significa sem vencimento. A conta escolhida precisa ter entrado ao menos uma vez depois da instalação deste diretório.
 
-## Modelo de dados proposto
+As regras do Firestore repetem a autorização no servidor: somente o administrador verificado pode listar contas, listar VIPs e alterar/remover concessões. Cada jogador só pode ler seu próprio registro VIP; não pode alterar a própria concessão. Os dados de jogo não são acessíveis por esse painel.
 
-- Firestore: documento por UID, sem e-mail como identificador (`players/{uid}`), com perfil, aparelho, preferências, sensibilidades e histórico.
-- Foto Google: o app exibe a URL de foto da conta sem enviá-la ao Firebase Storage. Imagens escolhidas manualmente continuam apenas no navegador, compatível com o plano Spark.
-- Google Auth: usuário autenticado pelo Firebase; a UI de administrador compara o e-mail confirmado `frostsensi5@gmail.com`.
-- Regras do Firestore devem reforçar essa separação no servidor. Esconder um botão na interface não protege dados.
+Esse escopo usa Firestore e não precisa de Storage nem Cloud Functions. Ele não valida pagamentos e não faz cobrança; conceder VIP pelo painel é uma ação manual do administrador.
 
-O conteúdo que o jogador preencher será enviado ao Firebase quando o app estiver conectado; o requisito anterior de manter tudo exclusivamente no aparelho fica substituído pela decisão mais recente. O cache PWA ainda poderá manter os arquivos da interface disponíveis offline; a sincronização dos dados dependerá de conexão e da política offline do Firebase.
+## Publicar as regras
 
-## Acesso administrativo confirmado
+Com Firebase CLI instalado e autenticado, a partir desta pasta:
 
-O administrador terá acesso somente a métricas gerais, sem leitura, edição ou exclusão de dados individuais. Para manter os totais confiáveis, use uma Cloud Function para atualizar o resumo agregado quando contas, sensibilidades ou histórico forem alterados. Não permita que clientes publiquem os próprios totais; isso permitiria falsificar o painel.
+```sh
+firebase use SEU_PROJECT_ID
+firebase deploy --only firestore:rules
+```
 
-## Estado da implementação
+O `firebase.json` já aponta para `firestore.rules`. Confira o projeto ativo antes de publicar.
 
-- O manifesto de instalação PWA está em `manifest.json` e o service worker armazena a interface estática.
-- `firebase.json` e `firestore.rules` estão preparados como base; ainda precisam ser revisados junto com o esquema final e publicados no projeto.
-- A tela exige login Google e o conteúdo não aparece sem sessão. A configuração Web está preenchida; confirme o provedor Google e o domínio autorizado, e publique o fluxo atualizado.
-- A versão atual ainda mantém os dados localmente; Firestore e sincronização não foram implementados. O painel de métricas depende também de uma função agregadora.
-- Não colocar valores de configuração inventados no código nem tentar tratar Firebase como pronto antes de habilitar Auth, Firestore e os domínios autorizados.
+## Observações
+
+- Hospede os arquivos estáticos no GitHub Pages por HTTPS; o Firebase atende autenticação e os dois conjuntos de documentos.
+- Usuários e VIPs só aparecem no painel quando o app consegue conectar ao Firestore e as regras já foram publicadas.
+- Dados de jogo antigos continuam no navegador e não são sincronizados. O backup JSON continua sendo o meio manual de transportar esses dados.
+- Se o usuário não conseguir abrir a tela administrativa, confira o e-mail verificado da conta, domínio autorizado, Firestore criado e regras publicadas.

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="./frost-brand.css">
   <link rel="stylesheet" href="./auth.css">
+  <link rel="stylesheet" href="./theme.css">
 </head>
 <body class="auth-pending">
   <main class="auth-gate" id="authGate" aria-labelledby="authTitle">
@@ -83,9 +84,10 @@
         <button class="nav-link" data-page="vip"><svg><use href="#i-crown"/></svg><span>Planos previstos</span></button>
         <button class="nav-link" data-page="tutoriais"><svg><use href="#i-book"/></svg><span>Como usar</span></button>
         <button class="nav-link" data-page="central"><span class="central-icon">F</span><span>Central Frost</span></button>
+        <button class="nav-link admin-nav-link" data-page="admin" id="adminNav" hidden><svg><use href="#i-crown"/></svg><span>Administração VIP</span></button>
       </nav>
       <div class="sidebar-spacer"></div>
-      <div class="sidebar-status"><span class="status-indicator"></span><span><strong>DADOS NO APARELHO</strong><small>Salvos neste navegador</small></span><span class="info-mark" title="Seus dados pessoais não são enviados pelo app.">i</span></div>
+      <div class="sidebar-status"><span class="status-indicator"></span><span><strong>DADOS DO JOGO LOCAIS</strong><small>Histórico e ajustes neste navegador</small></span><span class="info-mark" title="Nome e e-mail Google identificam a conta; os registros VIP ficam no Firestore.">i</span></div>
       <button class="nav-link settings-link" data-page="configuracoes"><svg><use href="#i-settings"/></svg><span>Configurações</span></button>
       <button class="mini-profile" data-page="perfil"><span class="avatar avatar-small" id="sideAvatar">FS</span><span class="mini-profile-copy"><strong id="sideName">Jogador</strong><small id="sideAccountLabel">Conta local</small></span><span class="mini-chevron" aria-hidden="true">↗</span></button>
     </aside>
@@ -96,8 +98,8 @@
         <div class="breadcrumb"><span>FROST SENSI</span><b>/</b><strong id="crumb">VISÃO GERAL</strong></div>
         <div class="topbar-right"><span class="build-pill"><i></i> CONTA GOOGLE</span><span class="top-divider"></span><span class="top-date" id="today"></span><span class="auth-user-label" id="authUserLabel"></span><button class="btn btn-quiet auth-signout" id="signOut" type="button" hidden>Sair</button><button class="avatar avatar-top" data-page="perfil" id="topAvatar" aria-label="Abrir perfil">FS</button></div>
       </header>
-      <div class="local-notice"><span class="notice-icon">i</span><span><strong>Versão atual:</strong> o Firebase ainda não está conectado. Perfil, aparelho, configurações e histórico ficam neste navegador até o login Google e a sincronização serem configurados.</span><button id="noticeClose" aria-label="Fechar aviso">×</button></div>
-      <noscript><p class="noscript-note">Ative JavaScript neste navegador para usar as ferramentas do Frost Sensi. O aplicativo não envia seus dados pessoais a um servidor.</p></noscript>
+      <div class="local-notice"><span class="notice-icon">i</span><span><strong>Dados:</strong> seus dados de jogo ficam neste navegador. Nome e e-mail Google identificam a conta no Firestore; o registro VIP também é mantido lá.</span><button id="noticeClose" aria-label="Fechar aviso">×</button></div>
+      <noscript><p class="noscript-note">Ative JavaScript neste navegador para usar as ferramentas do Frost Sensi. Dados de jogo ficam no aparelho; o login e os registros VIP usam Firebase.</p></noscript>
       <section class="page-content" id="view" tabindex="-1"></section>
     <footer class="site-footer"><span>FROST SENSI <small>— Sua mira. Sua precisão. Seu gelo.</small></span><span>Patrocínio <b>Egoísta</b><i>·</i> Criador <b>Oliver Manoel</b><i>·</i> Parceria <b>Pegasus Websites</b></span></footer>
     </main>
