@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Frost Sensi">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#07111f"/>
+      <stop offset="1" stop-color="#030711"/>
+    </linearGradient>
+    <linearGradient id="crown" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#8bdfff"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="76" fill="url(#tile)"/>
+  <g fill="none" stroke="#159dff" stroke-linecap="round" stroke-linejoin="round" opacity=".92">
+    <path d="M256 215v225M158 271l196 113M354 271 158 384" stroke-width="20"/>
+    <path d="m256 263-27 24m27-24 27 24m-98-1-2 34m2-34 34 2m102-2 2 34m-2-34-34 2M158 384l34-2m-34 2 2 34m196-34-34-2m34 2-2 34m-98-8-27 24m27-24 27 24" stroke-width="15"/>
+  </g>
+  <path d="m126 227-31-88 81 60 39-91 41 58 41-58 39 91 81-60-31 88q-130 52-260 0Z" fill="url(#crown)" stroke="#149cff" stroke-width="13" stroke-linejoin="round"/>
+  <path d="M141 226q115 39 230 0" fill="none" stroke="#09213a" stroke-width="17" stroke-linecap="round"/>
+  <path d="M147 226q109 35 218 0" fill="none" stroke="#a8e9ff" stroke-width="7" stroke-linecap="round"/>
+  <rect x="11" y="11" width="490" height="490" rx="65" fill="none" stroke="#31b7ff" stroke-width="15"/>
+</svg>

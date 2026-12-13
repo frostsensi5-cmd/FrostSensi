@@ -1,0 +1,135 @@
+# PRD — Frost Sensi
+
+**Versão:** 1.0  
+**Atualizado em:** 13 de dezembro de 2026  
+**Estado:** briefing atualizado. O Firebase ainda não foi criado ou conectado; não é aceite de publicação.
+
+## Visão geral
+
+Frost Sensi é um painel web para jogadores de Free Fire registrarem o próprio aparelho, testarem ajustes de sensibilidade e guardarem configurações e resultados. O frontend pode ser hospedado em site estático; a decisão atual é usar Google Auth e Firebase para sincronizar dados.
+
+## Problema e proposta de valor
+
+O jogador quer organizar tentativas de ajuste sem depender de uma conta ou de sincronização remota. O Frost Sensi oferece uma sequência individual: informar sintomas e dados opcionais do aparelho, receber uma sugestão baseada em regras visíveis, testar no modo de treinamento e guardar ou comparar os valores.
+
+As sugestões são pontos de partida para teste. O projeto não afirma que os valores garantem desempenho ou que foram gerados por IA.
+
+## Público e contexto de uso
+
+- **Público principal:** jogadores de Free Fire que usam celular e desejam registrar ajustes pessoais.
+- **Contexto:** navegador móvel ou desktop; o cache PWA pode manter a interface disponível offline após a primeira visita.
+- **Conta:** a primeira tela deverá oferecer login somente com Google.
+- **Administrador:** `frostsensi5@gmail.com`, com acesso somente a métricas gerais agregadas; sem abrir perfis individuais.
+
+## Objetivos
+
+- Facilitar o registro, teste e comparação de sensibilidades pessoais.
+- Tornar claros os limites das sugestões, da leitura do aparelho e do armazenamento de dados.
+- Funcionar em hospedagem estática, incluindo GitHub Pages, sincronizar dados no Firebase e adaptar a interface a telas pequenas.
+
+Não há meta numérica de conversão ou desempenho aprovada.
+
+## Jornada principal
+
+1. A pessoa abre a visão geral e escolhe ajustar a sensibilidade.
+2. Informa o estilo de jogo e os sintomas; dados atuais e DPI são opcionais.
+3. Lê os valores, as regras usadas e a orientação para testar no treinamento.
+4. Registra como o ajuste se comportou e salva, revisa ou compara configurações.
+5. Exporta um backup se quiser guardar ou transferir os dados manualmente.
+
+## Escopo atual
+
+- Visão geral, perfil e análise manual do aparelho.
+- Gerador determinístico com critérios explicados.
+- Biblioteca local com edição, favoritos, renomeação, exclusão e comparação.
+- Histórico e feedback individuais.
+- Guias escritos, Central Frost individual e backup JSON.
+- PWA com `manifest.json`, ação de instalação e cache dos arquivos estáticos para uso offline após a primeira visita online.
+- Login Google e sincronização Firebase fazem parte do escopo atualizado, mas dependem da criação do projeto e da configuração pública do app Web.
+- Página informativa “Planos previstos”, sem checkout ou ativação de benefícios.
+- Identidade oficial fornecida: logo Frost Sensi, preto, azul elétrico e tons de gelo.
+- Créditos conforme solicitação: patrocínio Egoísta, criador Oliver Manoel e parceria Pegasus Websites.
+
+## Backend solicitado e ainda pendente
+
+- Projeto Firebase ainda não criado; Auth, Firestore e Storage ainda não configurados.
+- Função Firebase para atualizar métricas agregadas ainda não implementada.
+- Compra, pagamento, assinatura ou validação de licença.
+- Telemetria ou analytics.
+
+O requisito de armazenamento exclusivamente local foi substituído pela decisão mais recente de sincronizar no Firebase. O aviso de privacidade precisa refletir esse envio antes da publicação.
+
+## Mapa de telas
+
+- Visão geral
+- Gerador de sensibilidade
+- Minhas sensibilidades
+- Histórico
+- Comparar configurações
+- Meu perfil
+- Análise do aparelho
+- Planos previstos
+- Guias e tutoriais
+- Central Frost
+- Configurações e backup
+
+## Direção de arte e conteúdo
+
+- Preservar o arquivo oficial do logo e suas proporções; não redesenhar a marca.
+- Aplicar moldura azul de gelo ao logo nos pontos de uso. Usar o PNG original como favicon único da aba; o manifesto PWA usa um emblema SVG quadrado autossuficiente inspirado na coroa e no floco.
+- Usar superfícies escuras, azul elétrico e ciano gelado em uma hierarquia contida.
+- Priorizar leitura, navegação clara, respiro e ações de toque adequadas ao celular.
+- Manter português brasileiro natural e não inventar preços, benefícios, avaliações, métricas ou garantias.
+
+## Requisitos funcionais
+
+- Até o Firebase ser configurado, esta versão guarda perfil, aparelho, avatar, configurações, avaliações e histórico no navegador.
+- Após a integração, os dados da conta deverão sincronizar no Firebase com acesso isolado pelo UID e regras de segurança no servidor.
+- Login deverá usar somente o provedor Google.
+- Backup exporta e restaura um arquivo JSON manualmente no dispositivo.
+- O gerador respeita os limites definidos e apresenta os critérios usados.
+- A página de planos não pode sugerir que existe uma compra ativa.
+- O menu e os fluxos principais precisam continuar utilizáveis por teclado e toque.
+
+## Requisitos não funcionais e estados
+
+- HTML, CSS, JavaScript Vanilla, SVG e arquivos locais; sem dependências remotas.
+- Caminhos relativos compatíveis com publicação na raiz ou em subpasta do GitHub Pages.
+- Interface responsiva, foco visível, link para pular ao conteúdo, áreas de toque amplas e respeito a `prefers-reduced-motion`.
+- Estados de vazio, erro, sucesso e confirmação devem explicar o próximo passo sem afirmar que houve sincronização ou envio remoto.
+- Limites do `localStorage`, perda de dados ao limpar o navegador e ausência de criptografia adicional devem ser documentados.
+
+## SEO e distribuição
+
+- Título, idioma, descrição, tema, ícone e metadados sociais básicos no HTML inicial.
+- Domínio canônico, URL absoluta de imagem social, `robots.txt` e `sitemap.xml` ficam pendentes até a definição do endereço público. Não inventar URLs.
+- Hospedagem pretendida: GitHub Pages, ainda sem repositório, branch, endereço ou autorização de publicação confirmados.
+
+## Arquitetura e integrações
+
+- Aplicação estática: `index.html`, `style.css`, `frost-brand.css`, `auth.css`, `auth.js`, `firebase-config.js`, `script.js`, `manifest.json`, `sw.js` e assets locais.
+- `localStorage` guarda os dados pessoais; service worker guarda os arquivos da interface no cache do navegador.
+- Nenhum provedor de pagamento, API, analytics ou serviço de conta está configurado.
+
+## Riscos e dependências
+
+- Limpar o armazenamento do navegador ou perder o aparelho pode apagar registros sem backup.
+- O conteúdo exato de preço, benefícios, renovação e cancelamento dos planos ainda não foi definido.
+- Textos e vídeos do briefing que não estão presentes no protótipo precisam ser entregues pelo cliente.
+- Publicação e compatibilidade PWA precisam ser verificadas no endereço final e em celulares reais.
+
+## Critérios de aceite para produção
+
+- [ ] Cliente aprova o logo, os créditos e a direção visual.
+- [ ] Cliente valida as regras de sensibilidade e os dispositivos usados para calibrá-las.
+- [ ] Cliente confirma manter ou remover “Planos previstos”; se mantida, fornece as condições comerciais.
+- [ ] Fluxos de gerar, avaliar, salvar, editar, comparar, exportar, restaurar e apagar dados são validados.
+- [ ] Navegação, foco, contraste, zoom e leitura são verificados por teclado e leitor de tela.
+- [ ] Testes em Android e iPhone confirmam layout, instalação e abertura offline após cache.
+- [ ] Repositório, endereço, configuração do GitHub Pages e domínio (se houver) são confirmados.
+- [ ] Endereço final, privacidade, riscos de armazenamento local e backup são aprovados.
+
+## Responsáveis
+
+- **Créditos públicos:** Egoísta (patrocínio), Oliver Manoel (criador), Pegasus Websites (parceria).
+- **Responsável por conteúdo, aceite final e publicação:** ainda não identificado no material disponível.

@@ -1,0 +1,32 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(playerUid) {
+      return signedIn() && request.auth.uid == playerUid;
+    }
+
+    function isMetricsAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'frostsensi5@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    match /players/{playerUid} {
+      allow read, create, update, delete: if isOwner(playerUid);
+
+      match /{playerData=**} {
+        allow read, write: if isOwner(playerUid);
+      }
+    }
+
+    match /adminMetrics/summary {
+      allow get: if isMetricsAdmin();
+      allow list, create, update, delete: if false;
+    }
+  }
+}
