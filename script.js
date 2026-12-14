@@ -1,7 +1,8 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'frostSensi.player.v1';
+  const LEGACY_STORAGE_KEY = 'frostSensi.player.v1';
+  const MIGRATION_KEY = 'frostSensi.player.v1.migratedTo';
   const VIP_PLANS = {
     mensal: { label: 'Mensal', price: 35, months: 1 },
     anual: { label: 'Anual', price: 300, months: 12 }
@@ -18,10 +19,16 @@
     device: { brand: '', model: '', ram: '', processor: '', dpi: '', refresh: '', os: '' },
     configs: [], history: [], settings: { compact: false, theme: 'dark' }, currentResult: null
   });
-  let state = loadState();
+  let activeAccountUid = null;
+  let activeStorageKey = LEGACY_STORAGE_KEY;
+  let cloudReady = false;
+  let cloudSyncTimer = null;
+  let cloudWritePromise = Promise.resolve();
+  let stateRevision = 0;
+  let state = loadState(LEGACY_STORAGE_KEY);
   let currentPage = 'inicio';
   let compareIds = [];
-  let googleProfile = { displayName: '', photoURL: '', vip: null };
+  let googleProfile = { uid: '', displayName: '', photoURL: '', vip: null };
   let adminAllowed = false;
   let adminUsers = [];
   let adminVips = [];
@@ -31,35 +38,233 @@
   function makeId() {
     return (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   }
-  function loadState() {
+  function normalizeState(saved) {
+    const base = blankState();
+    if (!saved || typeof saved !== 'object') return base;
+    return {
+      ...base, ...saved,
+      profile: { ...base.profile, ...(saved.profile || {}) },
+      device: { ...base.device, ...(saved.device || {}) },
+      configs: Array.isArray(saved.configs) ? saved.configs : [],
+      history: Array.isArray(saved.history) ? saved.history : [],
+      settings: { ...base.settings, ...(saved.settings || {}) }
+    };
+  }
+  function loadState(storageKey) {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(storageKey);
       if (!raw) return blankState();
-      const saved = JSON.parse(raw);
-      const base = blankState();
-      return {
-        ...base, ...saved,
-        profile: { ...base.profile, ...(saved.profile || {}) },
-        device: { ...base.device, ...(saved.device || {}) },
-        configs: Array.isArray(saved.configs) ? saved.configs : [],
-        history: Array.isArray(saved.history) ? saved.history : [],
-        settings: { ...base.settings, ...(saved.settings || {}) }
-      };
+      return normalizeState(JSON.parse(raw));
     } catch (error) {
       console.warn('Os dados locais do Frost Sensi não puderam ser lidos.', error);
       return blankState();
     }
   }
   function persist() {
+    let localSaved = true;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      updateIdentity();
-      return true;
+      localStorage.setItem(activeStorageKey, JSON.stringify(state));
     } catch (error) {
       console.error('Não foi possível salvar os dados locais.', error);
-      toast('O navegador não conseguiu salvar. Libere espaço ou reduza o tamanho do avatar.', true);
-      return false;
+      localSaved = false;
     }
+    if (activeAccountUid) {
+      try { localStorage.setItem(pendingStorageKey(activeAccountUid), '1'); }
+      catch (error) { console.warn('A fila local de sincronização não pôde ser atualizada.', error); }
+    }
+    stateRevision += 1;
+    updateIdentity();
+    scheduleCloudSave();
+    if (!localSaved) toast(cloudReady ? 'A cópia local está cheia; tentando salvar diretamente na conta.' : 'O navegador não conseguiu salvar. Libere espaço e conecte ao Firebase.', true);
+    return localSaved || Boolean(activeAccountUid && cloudReady);
+  }
+  function accountStorageKey(uid) { return `${LEGACY_STORAGE_KEY}.account.${encodeURIComponent(uid)}`; }
+  function pendingStorageKey(uid) { return `${LEGACY_STORAGE_KEY}.pending.${encodeURIComponent(uid)}`; }
+  function pendingDeletesStorageKey(uid) { return `${LEGACY_STORAGE_KEY}.deletes.${encodeURIComponent(uid)}`; }
+  function hasSavedState(storageKey) {
+    try { return Boolean(localStorage.getItem(storageKey)); } catch { return false; }
+  }
+  function hasPendingState(uid) {
+    try { return localStorage.getItem(pendingStorageKey(uid)) === '1'; } catch { return false; }
+  }
+  function recordPendingDelete(collection, id) {
+    if (!activeAccountUid) return;
+    try {
+      const key = pendingDeletesStorageKey(activeAccountUid);
+      const pending = JSON.parse(localStorage.getItem(key) || '{"configs":[],"history":[]}');
+      pending[collection] = [...new Set([...(pending[collection] || []), String(id)])];
+      localStorage.setItem(key, JSON.stringify(pending));
+      localStorage.setItem(pendingStorageKey(activeAccountUid), '1');
+    } catch { /* A remoção ainda é mantida na cópia principal */ }
+  }
+  function recordClearAll() {
+    if (!activeAccountUid) return;
+    try {
+      localStorage.setItem(pendingDeletesStorageKey(activeAccountUid), JSON.stringify({ clearAll: true, configs: [], history: [] }));
+      localStorage.setItem(pendingStorageKey(activeAccountUid), '1');
+    } catch { /* A cópia local continua sendo atualizada */ }
+  }
+  function mergePendingState(localState, remoteState) {
+    const local = normalizeState(localState);
+    const remote = normalizeState(remoteState);
+    let pendingDeletes = {};
+    try { pendingDeletes = JSON.parse(localStorage.getItem(pendingDeletesStorageKey(activeAccountUid)) || '{}'); } catch {}
+    const mergeRecords = (collection, localRecords, remoteRecords) => {
+      if (pendingDeletes.clearAll) return [];
+      const removed = new Set(pendingDeletes[collection] || []);
+      const byId = new Map();
+      [...remoteRecords.filter(record => record && !removed.has(String(record.id))), ...localRecords.filter(Boolean)].forEach((record, index) => {
+        const id = String(record?.id || `record-${index}`);
+        byId.set(id, { ...record, id });
+      });
+      return [...byId.values()].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    };
+    return {
+      ...remote,
+      profile: local.profile,
+      device: local.device,
+      settings: local.settings,
+      currentResult: local.currentResult,
+      configs: mergeRecords('configs', local.configs, remote.configs),
+      history: mergeRecords('history', local.history, remote.history)
+    };
+  }
+  function chooseInitialAccountState(uid, remoteState) {
+    const key = accountStorageKey(uid);
+    if (remoteState) {
+      if (hasPendingState(uid) && hasSavedState(key)) return mergePendingState(loadState(key), remoteState);
+      return normalizeState(remoteState);
+    }
+    if (hasSavedState(key)) return loadState(key);
+    let migratedTo = '';
+    try { migratedTo = localStorage.getItem(MIGRATION_KEY) || ''; } catch {}
+    if (!migratedTo || migratedTo === uid) {
+      if (!migratedTo) {
+        try { localStorage.setItem(MIGRATION_KEY, uid); } catch {}
+      }
+      return loadState(LEGACY_STORAGE_KEY);
+    }
+    return blankState();
+  }
+  function compressAvatar(dataUrl) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => {
+        let scale = Math.min(1, 320 / Math.max(image.naturalWidth, image.naturalHeight));
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const context = canvas.getContext('2d');
+          if (!context) { reject(new Error('Não foi possível preparar a foto.')); return; }
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          const quality = Math.max(0.38, 0.76 - attempt * 0.06);
+          const compressed = canvas.toDataURL('image/webp', quality);
+          if (compressed.length <= 350000) { resolve(compressed); return; }
+          scale *= 0.78;
+        }
+        reject(new Error('Não foi possível reduzir a foto para sincronizar.'));
+      };
+      image.onerror = () => reject(new Error('A imagem não pôde ser carregada.'));
+      image.src = dataUrl;
+    });
+  }
+  function updateCloudSyncStatus(label, stateName = 'idle') {
+    const statusEl = document.getElementById('cloudSyncStatus');
+    if (statusEl) {
+      statusEl.textContent = label;
+      statusEl.dataset.state = stateName;
+    }
+    const sidebarLabel = document.getElementById('sidebarDataLabel');
+    const sidebarHint = document.getElementById('sidebarDataHint');
+    if (sidebarLabel) sidebarLabel.textContent = stateName === 'saved' ? 'DADOS NA CONTA' : stateName === 'pending' ? 'SINCRONIZANDO' : stateName === 'error' ? 'CÓPIA LOCAL' : 'DADOS DA CONTA';
+    if (sidebarHint) sidebarHint.textContent = stateName === 'saved' ? 'Firestore atualizado' : stateName === 'pending' ? 'Enviando alterações' : stateName === 'error' ? 'Firestore indisponível' : 'Entre para sincronizar';
+  }
+  function scheduleCloudSave() {
+    if (!activeAccountUid || !cloudReady || window.FrostSensiFirebase?.uid !== activeAccountUid || !window.FrostSensiFirebase?.savePlayerData) return;
+    try { localStorage.setItem(pendingStorageKey(activeAccountUid), '1'); } catch {}
+    if (cloudSyncTimer) window.clearTimeout(cloudSyncTimer);
+    updateCloudSyncStatus('Alterações salvas neste aparelho · sincronizando…', 'pending');
+    cloudSyncTimer = window.setTimeout(() => { cloudSyncTimer = null; flushCloudSave(); }, 650);
+  }
+  function flushCloudSave() {
+    if (cloudSyncTimer) { window.clearTimeout(cloudSyncTimer); cloudSyncTimer = null; }
+    const firebaseApi = window.FrostSensiFirebase;
+    if (!activeAccountUid || !cloudReady || firebaseApi?.uid !== activeAccountUid || !firebaseApi?.savePlayerData) return Promise.resolve(false);
+    const uid = activeAccountUid;
+    const snapshot = JSON.parse(JSON.stringify(state));
+    const snapshotRevision = stateRevision;
+    cloudWritePromise = cloudWritePromise.catch(() => {}).then(async () => {
+      if (uid !== activeAccountUid || !cloudReady || firebaseApi.uid !== uid) return false;
+      await firebaseApi.savePlayerData(snapshot);
+      if (snapshotRevision === stateRevision) {
+        try {
+          localStorage.removeItem(pendingStorageKey(uid));
+          localStorage.removeItem(pendingDeletesStorageKey(uid));
+        } catch {}
+      }
+      if (uid === activeAccountUid && snapshotRevision === stateRevision) updateCloudSyncStatus('Sincronizado com sua conta Google', 'saved');
+      return true;
+    }).catch(error => {
+      console.error('Não foi possível sincronizar os dados com o Firestore.', error);
+      if (uid === activeAccountUid) updateCloudSyncStatus('Salvo neste aparelho · sincronização pendente', 'error');
+      throw error;
+    });
+    return cloudWritePromise;
+  }
+  window.FrostSensiPrepareSignOut = flushCloudSave;
+  window.FrostSensiResetSyncQueue = () => { cloudWritePromise = Promise.resolve(); };
+  async function switchAccount(detail) {
+    const uid = detail?.uid || '';
+    if (!uid) {
+      if (cloudSyncTimer) window.clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = null;
+      activeAccountUid = null;
+      activeStorageKey = LEGACY_STORAGE_KEY;
+      cloudReady = false;
+      updateCloudSyncStatus('Entre para sincronizar os dados da conta', 'idle');
+      return;
+    }
+    if (uid === activeAccountUid) {
+      const wasCloudReady = cloudReady;
+      cloudReady = Boolean(detail.cloudReady);
+      if (cloudReady && !wasCloudReady) {
+        const hasPending = hasPendingState(uid);
+        if (detail.playerData) state = chooseInitialAccountState(uid, detail.playerData);
+        else if (hasPending) scheduleCloudSave();
+        try { localStorage.setItem(activeStorageKey, JSON.stringify(state)); } catch {}
+        applyTheme();
+        render();
+        if (hasPending) scheduleCloudSave();
+      }
+      if (cloudReady) {
+        updateCloudSyncStatus('Sincronizado com sua conta Google', 'saved');
+        if (detail.playerData === null || hasPendingState(uid)) scheduleCloudSave();
+      } else updateCloudSyncStatus('Somente cópia local · Firestore indisponível', 'error');
+      return;
+    }
+    if (activeAccountUid && cloudReady) {
+      try { await flushCloudSave(); } catch { /* a cópia local já foi mantida */ }
+    }
+    if (cloudSyncTimer) window.clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = null;
+    activeAccountUid = uid;
+    stateRevision += 1;
+    activeStorageKey = accountStorageKey(uid);
+    cloudReady = Boolean(detail.cloudReady);
+    const hasPending = hasPendingState(uid);
+    state = chooseInitialAccountState(uid, detail.cloudReady ? detail.playerData : null);
+    if (typeof state.profile.avatar === 'string' && state.profile.avatar.length > 350000) {
+      try { state.profile.avatar = await compressAvatar(state.profile.avatar); }
+      catch { updateCloudSyncStatus('A foto está neste aparelho, mas não pôde ser preparada para a nuvem', 'error'); }
+    }
+    compareIds = [];
+    applyTheme();
+    try { localStorage.setItem(activeStorageKey, JSON.stringify(state)); } catch {}
+    updateIdentity();
+    updateCloudSyncStatus(cloudReady ? 'Sincronizado com sua conta Google' : 'Somente cópia local · Firestore indisponível', cloudReady ? 'saved' : 'error');
+    render();
+    if (cloudReady && (!detail.playerData || hasPending)) scheduleCloudSave();
   }
   function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -196,15 +401,19 @@
     const feedback = state.history.filter(h => h.feedback);
     const latest = state.history[0];
     const displayName = esc(profileDisplayName());
+    const vip = googleProfile.vip;
+    const membership = vip ? vipState(vip) : null;
+    const vipSummary = vip ? `<section class="card vip-account-banner"><span class="vip-account-mark">${icon('crown')}</span><div><strong>${esc(vipPlanName(vip.plan))} · VIP ${esc(membership.label.toLowerCase())}</strong><small>${membership.label === 'Ativa' ? `Vence em ${displayDate(vip.endDate)}` : `Início ${displayDate(vip.startDate)} · vencimento ${displayDate(vip.endDate)}`}</small></div><button class="btn" data-go="vip">Ver plano</button></section>` : '';
     return `
       <div class="welcome-banner"><div class="welcome-copy"><h1>Olá, <span>${displayName}</span>. Vamos ajustar sua mira?</h1><p>Conte como o jogo responde no seu celular. Teste um ajuste por vez e guarde só o que fizer sentido pra você.</p><button class="btn btn-primary welcome-cta" data-go="gerador">${icon('target')} Ajustar sensibilidade</button></div><img class="welcome-brand-art" src="./assets/frost-sensi-logo.png" width="1536" height="1024" decoding="async" fetchpriority="high" alt=""></div>
+      ${vipSummary}
       <div class="stat-grid dashboard-stats">
-        <article class="card stat-card"><div class="stat-label">Recomendações geradas ${icon('target')}</div><div class="stat-value">${total}</div><div class="stat-foot">no seu histórico local</div></article>
+        <article class="card stat-card"><div class="stat-label">Recomendações geradas ${icon('target')}</div><div class="stat-value">${total}</div><div class="stat-foot">no seu histórico</div></article>
         <article class="card stat-card"><div class="stat-label">Configurações salvas ${icon('layers')}</div><div class="stat-value">${saved}</div><div class="stat-foot">disponíveis para você</div></article>
         <article class="card stat-card"><div class="stat-label">Testes avaliados ${icon('check')}</div><div class="stat-value">${feedback.length}</div><div class="stat-foot">feedbacks registrados</div></article>
       </div>
       <div class="section-grid two-col dashboard-lower">
-        <section class="card" style="padding:16px"><div class="card-head"><div><h2>Atividade recente</h2><p>Somente registros desta conta local</p></div><button class="btn btn-quiet" data-go="historico">Ver histórico ${icon('arrow')}</button></div>
+        <section class="card" style="padding:16px"><div class="card-head"><div><h2>Atividade recente</h2><p>Registros da sua conta</p></div><button class="btn btn-quiet" data-go="historico">Ver histórico ${icon('arrow')}</button></div>
           ${latest ? `<div class="activity-list">${state.history.slice(0, 3).map(item => `<div class="activity-row"><span class="activity-mark">${icon(item.feedback ? 'check' : 'target')}</span><span class="activity-text"><strong>Configuração ${item.feedback ? `avaliada: ${esc(item.feedback)}` : 'gerada'}</strong><small>${esc(item.deviceName || 'Aparelho não informado')} · ${formatDate(item.createdAt, true)}</small></span><span class="activity-time">${item.values?.general ?? '—'} GERAL</span></div>`).join('')}</div>` : emptyState('Sua atividade aparecerá aqui', 'Gere e teste uma configuração para começar seu histórico pessoal.', `<button class="btn" data-go="gerador">${icon('plus')} Criar primeira configuração</button>`, 'clock')}
         </section>
         <section class="card" style="padding:16px"><div class="card-head"><div><h2>Acesso rápido</h2><p>Seu aparelho e sua biblioteca</p></div></div><div class="quick-grid">
@@ -222,13 +431,13 @@
     const planLabel = vip ? `${vipPlanName(vip.plan)} · ${planStatus.label}` : 'Gratuito';
     const planClass = vip && planStatus.label === 'Ativa' ? 'pill-green' : vip ? 'pill' : '';
     return `${pageHeader('conta pessoal', 'Meu perfil', 'Mantenha suas informações e preferências pessoais atualizadas.')}
-      <div class="card profile-hero">${avatarMarkup('large')}<div class="profile-hero-copy"><h2>${esc(p.name || googleProfile.displayName || 'Seu nome de jogador')}</h2><p>${esc(p.nickname ? `@${p.nickname}` : 'Defina um apelido para personalizar seu painel')} · Conta criada ${formatDate(p.createdAt)}</p><div class="account-id">ID local · ${esc(p.id.slice(0, 12).toUpperCase())}</div></div><div class="profile-badges"><span class="pill pill-muted">JOGADOR</span><span class="pill ${planClass}">${esc(planLabel)}</span></div></div>
-      <div class="section-grid two-col"><section class="card" style="padding:17px"><div class="card-head"><div><h2>Informações pessoais</h2><p>Armazenadas somente neste navegador</p></div></div><form id="profileForm"><div class="form-grid">
+      <div class="card profile-hero">${avatarMarkup('large')}<div class="profile-hero-copy"><h2>${esc(p.name || googleProfile.displayName || 'Seu nome de jogador')}</h2><p>${esc(p.nickname ? `@${p.nickname}` : 'Defina um apelido para personalizar seu painel')} · Conta criada ${formatDate(p.createdAt)}</p><div class="account-id">ID da conta · ${esc((googleProfile.uid || p.id).slice(0, 12).toUpperCase())}</div></div><div class="profile-badges"><span class="pill pill-muted">JOGADOR</span><span class="pill ${planClass}">${esc(planLabel)}</span></div></div>
+      <div class="section-grid two-col"><section class="card" style="padding:17px"><div class="card-head"><div><h2>Informações pessoais</h2><p>Sincronizadas com sua conta Google</p></div></div><form id="profileForm"><div class="form-grid">
         <div class="field"><label for="profileName">Nome de usuário</label><input id="profileName" name="name" maxlength="40" placeholder="Como devemos chamar você?" value="${esc(p.name || googleProfile.displayName)}"></div>
         <div class="field"><label for="profileNickname">Apelido</label><input id="profileNickname" name="nickname" maxlength="24" placeholder="Seu nick no jogo" value="${esc(p.nickname)}"></div>
         <div class="field"><label for="profileStyle">Estilo de jogo</label><select id="profileStyle" name="style"><option value="equilibrado" ${p.style === 'equilibrado' ? 'selected' : ''}>Equilibrado</option><option value="rush" ${p.style === 'rush' ? 'selected' : ''}>Agressivo / rush</option><option value="precisao" ${p.style === 'precisao' ? 'selected' : ''}>Precisão / controle</option></select></div>
         <div class="field"><label for="profilePrefs">Preferências pessoais <span class="optional">(opcional)</span></label><input id="profilePrefs" name="preferences" maxlength="120" placeholder="Ex.: jogo com 3 dedos" value="${esc(p.preferences)}"></div>
-        <div class="field full"><label for="avatarFile">Avatar</label><input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp"><span class="field-hint">A foto da conta Google aparece automaticamente. Se escolher outra imagem, ela substitui a foto Google só neste navegador (PNG, JPG ou WebP; até 1 MB).</span></div>
+        <div class="field full"><label for="avatarFile">Avatar</label><input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp"><span class="field-hint">A foto da conta Google aparece automaticamente. Uma imagem personalizada é comprimida e sincronizada com esta conta (PNG, JPG ou WebP; até 1 MB antes da compressão).</span></div>
         </div><div class="divider"></div><button class="btn btn-primary" type="submit">${icon('check')} Salvar perfil</button></form></section>
         <section class="card" style="padding:17px"><div class="card-head"><div><h2>Resumo do seu perfil</h2><p>Informações do jogador, sem dados globais</p></div></div><div class="readout"><small>DISPOSITIVO PRINCIPAL</small><strong>${esc(niceDevice())}</strong></div><div class="device-readout"><div class="readout"><small>ESTILO DE JOGO</small><strong>${esc(styleName(p.style))}</strong></div><div class="readout"><small>PLANO</small><strong>${esc(planLabel)}</strong></div><div class="readout"><small>CONFIGURAÇÕES</small><strong>${state.configs.length} salvas</strong></div><div class="readout"><small>REGISTROS</small><strong>${state.history.length} no histórico</strong></div></div><div class="divider"></div><button class="btn" data-go="aparelho">${icon('phone')} Atualizar aparelho</button></section></div>`;
   }
@@ -269,11 +478,11 @@
     const resultContent = result ? renderResult(result) : `<div class="result-placeholder"><div class="empty-icon">${icon('target')}</div><strong>Nenhuma recomendação ainda</strong><p>Informe estilo e diagnóstico. O resultado mostra a regra aplicada e os dados usados.</p></div>`;
     return `${pageHeader('ajuste pessoal', 'Gerador de sensibilidade', 'Conte como sua mira está se comportando. A sugestão mostra a regra usada; você escolhe o que vale testar.', `<span class="pill">AJUSTE INICIAL</span>`)}
       <div class="generator-layout"><section class="card generator-form"><div class="card-head"><div><h2>Contexto do jogador</h2><p>Os campos de sensibilidade atual são opcionais</p></div><span class="card-kicker">ETAPA 01 / 02</span></div><form id="generatorForm">
-        <div class="form-grid"><div class="field"><label for="genStyle">Estilo de jogo</label><select id="genStyle" name="style"><option value="equilibrado" ${(p.style || 'equilibrado') === 'equilibrado' ? 'selected' : ''}>Equilibrado</option><option value="rush" ${p.style === 'rush' ? 'selected' : ''}>Agressivo / rush</option><option value="precisao" ${p.style === 'precisao' ? 'selected' : ''}>Precisão / controle</option></select></div><div class="field"><label for="genDpi">DPI manual <span class="optional">(opcional)</span></label><input id="genDpi" name="dpi" type="number" min="100" max="1000" placeholder="${d.dpi ? `Salvo: ${esc(d.dpi)}` : 'Ex.: 420'}" value="${esc(d.dpi)}"></div><div class="field full"><label for="genDevice">Aparelho</label><input id="genDevice" name="deviceName" maxlength="80" value="${esc(niceDevice() === 'Aparelho não informado' ? '' : niceDevice())}" placeholder="Modelo salvo em Análise do aparelho"></div>
+        <div class="form-grid"><div class="field"><label for="genStyle">Estilo de jogo</label><select id="genStyle" name="style"><option value="equilibrado" ${(p.style || 'equilibrado') === 'equilibrado' ? 'selected' : ''}>Equilibrado</option><option value="rush" ${p.style === 'rush' ? 'selected' : ''}>Agressivo / rush</option><option value="precisao" ${p.style === 'precisao' ? 'selected' : ''}>Precisão / controle</option></select></div><div class="field"><label for="genDpi">DPI manual <span class="optional">(opcional)</span></label><input id="genDpi" name="dpi" type="number" min="100" max="1000" placeholder="${d.dpi ? `Salvo: ${esc(d.dpi)}` : 'Ex.: 420'}" value="${esc(d.dpi)}"></div><div class="field"><label for="correctionStrength">Força da correção</label><select id="correctionStrength" name="correctionStrength"><option value="suave" ${(result?.correctionStrength || 'padrao') === 'suave' ? 'selected' : ''}>Suave · 60%</option><option value="padrao" ${(result?.correctionStrength || 'padrao') === 'padrao' ? 'selected' : ''}>Padrão · 100%</option><option value="forte" ${(result?.correctionStrength || 'padrao') === 'forte' ? 'selected' : ''}>Forte · 140%</option></select><span class="field-hint">Controla quanto os sintomas alteram os valores.</span></div><div class="field"><label for="firePreset">Perfil do botão de disparo</label><select id="firePreset" name="firePreset"><option value="manter" ${(result?.firePreset || 'equilibrado') === 'manter' ? 'selected' : ''}>Manter valor atual</option><option value="controle" ${(result?.firePreset || 'equilibrado') === 'controle' ? 'selected' : ''}>Controle · 44%</option><option value="equilibrado" ${(result?.firePreset || 'equilibrado') === 'equilibrado' ? 'selected' : ''}>Equilibrado · 48%</option><option value="arrasto" ${(result?.firePreset || 'equilibrado') === 'arrasto' ? 'selected' : ''}>Arrasto · 52%</option></select></div><div class="field full"><label for="genDevice">Aparelho</label><input id="genDevice" name="deviceName" maxlength="80" value="${esc(niceDevice() === 'Aparelho não informado' ? '' : niceDevice())}" placeholder="Modelo salvo em Análise do aparelho"></div>
           <div class="symptom-label">Como a mira está se comportando?</div><div class="check-list">${checklist}</div>
         </div>
         <div class="field-section-title">Sensibilidade atual <span style="color:#69829b">· opcional, escala 0–200</span></div><div class="form-grid">${currentInputs.map(([id,label,val]) => `<div class="field"><label for="${id}">${label}</label><input id="${id}" name="${id}" type="number" min="0" max="200" placeholder="Sem informar" value="${val === undefined || val === null ? '' : esc(val)}"></div>`).join('')}</div>
-        <div class="divider"></div><div class="notice-box"><span class="n-icon">${icon('info')}</span><div><strong>Sem números aleatórios nem IA declarada.</strong><br>RAM não entra como fator isolado. A regra usa estilo, sintomas marcados e uma faixa de DPI quando informado. Resultado inicial: teste no treinamento antes de substituir sua configuração.</div></div><div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="submit">${icon('spark')} Gerar recomendação</button><button class="btn" type="button" data-action="clear-generator">Limpar diagnóstico</button></div>
+        <div class="divider"></div><div class="notice-box"><span class="n-icon">${icon('info')}</span><div><strong>Sem números aleatórios nem IA declarada.</strong><br>RAM não entra como fator isolado. A regra usa estilo, sintomas, faixa de DPI e a força escolhida. O perfil de disparo só define o valor sugerido quando você não informa um valor atual. Teste no treinamento antes de substituir sua configuração.</div></div><div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="submit">${icon('spark')} Gerar recomendação</button><button class="btn" type="button" data-action="clear-generator">Limpar diagnóstico</button></div>
       </form></section>
       <aside class="generator-aside"><section class="card result-panel"><div class="card-head"><div><h2>Resultado da análise</h2><p>${result ? formatDate(result.createdAt, true) : 'Aguardando seus dados'}</p></div>${result ? '<span class="pill pill-green">GERADO</span>' : ''}</div>${resultContent}</section>
         <section class="card algorithm-card"><div class="card-head" style="margin-bottom:8px"><h3>Regra de ajuste</h3><span class="card-kicker">REVISÁVEL</span></div><div class="algorithm-rule"><b>+7</b><span>Mira fica no peito → ajuste inicial para cima</span></div><div class="algorithm-rule"><b>−8</b><span>Passa da cabeça → ajuste inicial para baixo</span></div><div class="algorithm-rule"><b>−5 / +6</b><span>Instável / pesada → correção moderada</span></div><div class="algorithm-rule"><b>−7</b><span>Rápida demais → correção para baixo</span></div><p>Limites aplicados de 0 a 200. As regras são pontos de partida, não promessa de desempenho.</p></section></aside></div>`;
@@ -295,13 +504,19 @@
     const data = new FormData(form);
     const style = data.get('style') || 'equilibrado';
     const symptoms = data.getAll('symptoms');
-    let delta = 0;
+    let symptomDelta = 0;
+    let dpiDelta = 0;
     const reasons = [];
     const adjustmentMap = { peito: [7, 'mira no peito (+7)'], passa: [-8, 'passa da cabeça (−8)'], instavel: [-5, 'instabilidade (−5)'], pesada: [6, 'mira pesada (+6)'], rapida: [-7, 'mira rápida (−7)'] };
-    symptoms.forEach(s => { if (adjustmentMap[s]) { delta += adjustmentMap[s][0]; reasons.push(adjustmentMap[s][1]); } });
+    symptoms.forEach(s => { if (adjustmentMap[s]) { symptomDelta += adjustmentMap[s][0]; reasons.push(adjustmentMap[s][1]); } });
     const dpi = numberOrNull(data.get('dpi')) ?? numberOrNull(state.device.dpi);
-    if (dpi !== null && dpi > 520) { delta -= 4; reasons.push('DPI acima de 520 (−4)'); }
-    if (dpi !== null && dpi < 300) { delta += 4; reasons.push('DPI abaixo de 300 (+4)'); }
+    if (dpi !== null && dpi > 520) { dpiDelta -= 4; reasons.push('DPI acima de 520 (−4)'); }
+    if (dpi !== null && dpi < 300) { dpiDelta += 4; reasons.push('DPI abaixo de 300 (+4)'); }
+    const correctionStrength = ['suave', 'padrao', 'forte'].includes(data.get('correctionStrength')) ? data.get('correctionStrength') : 'padrao';
+    const strengthScale = { suave: 0.6, padrao: 1, forte: 1.4 }[correctionStrength];
+    const delta = Math.round(symptomDelta * strengthScale) + dpiDelta;
+    const firePreset = ['manter', 'controle', 'equilibrado', 'arrasto'].includes(data.get('firePreset')) ? data.get('firePreset') : 'equilibrado';
+    const firePresetValues = { controle: 44, equilibrado: 48, arrasto: 52 };
     const bases = { rush: 162, equilibrado: 149, precisao: 135 };
     const baseline = bases[style] ?? bases.equilibrado;
     const baseGeneral = numberOrNull(data.get('currentGeneral')) ?? baseline;
@@ -313,19 +528,21 @@
     for (const [key, [field, offset]] of Object.entries(currentMap)) {
       const n = numberOrNull(data.get(field));
       current[key] = n;
-      if (key === 'fire') values[key] = clamp(n ?? 48, 0, 100);
+      if (key === 'fire') values[key] = clamp(n ?? (firePreset === 'manter' ? 48 : firePresetValues[firePreset]), 0, 100);
       else if (n !== null) values[key] = clamp(n + delta);
       else values[key] = clamp(baseGeneral + offset + delta);
     }
     const hasCurrent = Object.values(current).some(v => v !== null);
-    const reason = `${hasCurrent ? 'Valores atuais informados recebem o ajuste do diagnóstico.' : `Base ${styleName(style).toLowerCase()} (${baseline} na sensibilidade geral).`} ${reasons.length ? `Ajustes: ${reasons.join('; ')}.` : symptoms.includes('boa') ? 'Você informou que a mira está funcionando bem; nenhuma correção por comportamento foi aplicada.' : 'Nenhum ajuste por sintoma foi aplicado.'} ${dpi === null ? 'Sem DPI manual, nenhuma correção de DPI foi aplicada.' : `DPI considerado: ${dpi}.`} O botão de disparo mantém o valor informado ou parte de 48%.`;
+    const strengthLabel = { suave: 'suave (60%)', padrao: 'padrão (100%)', forte: 'forte (140%)' }[correctionStrength];
+    const fireLabel = { manter: 'manter valor atual (48% como base se não foi informado)', controle: 'controle (44%)', equilibrado: 'equilibrado (48%)', arrasto: 'arrasto (52%)' }[firePreset];
+    const reason = `${hasCurrent ? 'Valores atuais informados recebem o ajuste do diagnóstico.' : `Base ${styleName(style).toLowerCase()} (${baseline} na sensibilidade geral).`} ${reasons.length ? `Ajustes: ${reasons.join('; ')}; força ${strengthLabel}, total aplicado ${delta > 0 ? '+' : ''}${delta}.` : symptoms.includes('boa') ? `Você informou que a mira está funcionando bem; nenhuma correção por comportamento foi aplicada (força ${strengthLabel}).` : `Nenhum ajuste por sintoma foi aplicado (força ${strengthLabel}).`} ${dpi === null ? 'Sem DPI manual, nenhuma correção de DPI foi aplicada.' : `DPI considerado: ${dpi}.`} Perfil do botão: ${fireLabel}${current.fire !== null ? `; valor atual informado (${current.fire}%) mantido` : ''}.`;
     const observed = symptoms.includes('peito') ? 'Veja se a mira sobe até a cabeça sem ultrapassar.' : symptoms.includes('passa') || symptoms.includes('rapida') ? 'Veja se consegue parar no alvo sem ultrapassar.' : symptoms.includes('instavel') ? 'Observe se a mira fica mais estável ao acompanhar um alvo.' : symptoms.includes('pesada') ? 'Veja se pequenos movimentos alcançam o alvo sem esforço excessivo.' : 'Compare um grupo curto de puxadas com sua configuração anterior.';
     const inputsAvailable = [state.device.model, state.device.ram, state.device.processor, state.device.refresh, state.device.dpi, state.device.brand, data.get('deviceName')].filter(Boolean).length;
     const confidence = Math.min(93, 40 + Math.min(25, inputsAvailable * 5) + (symptoms.length ? 12 : 0) + (hasCurrent ? 10 : 0) + (dpi !== null ? 6 : 0));
     return {
       id: makeId(), createdAt: new Date().toISOString(), name: 'Recomendação Frost', style, symptoms,
       current, values, dpi, deviceName: String(data.get('deviceName') || niceDevice()), reason, observation: observed,
-      confidence, feedback: null, source: 'Heurística local Frost v1'
+      confidence, feedback: null, correctionStrength, firePreset, source: 'Heurística local Frost v1'
     };
   }
 
@@ -333,7 +550,7 @@
     const configs = state.configs;
     const cards = configs.map(c => `<article class="card config-card ${c.favorite ? 'favorite' : ''}"><div class="config-title-row"><div><h3>${esc(c.name || 'Configuração sem nome')}</h3><p>${formatDate(c.createdAt)} · ${esc(styleName(c.style))}</p></div><button class="favorite-star" data-action="favorite" data-id="${esc(c.id)}" aria-label="${c.favorite ? 'Remover dos favoritos' : 'Marcar favorita'}">${c.favorite ? '★' : '☆'}</button></div><div class="config-values">${[['G',c.values?.general],['V',c.values?.red],['2x',c.values?.scope2],['4x',c.values?.scope4],['AWM',c.values?.awm],['OLH',c.values?.look],['DISP',c.values?.fire]].map(([l,v]) => `<span class="mini-value">${l} <b>${esc(v ?? '—')}${l === 'DISP' ? '%' : ''}</b></span>`).join('')}</div><div class="config-actions"><button class="btn btn-primary" data-action="use-config" data-id="${esc(c.id)}">Carregar</button><button class="btn" data-action="edit-config" data-id="${esc(c.id)}">Editar valores</button><button class="btn" data-action="rename-config" data-id="${esc(c.id)}">Renomear</button><button class="btn btn-danger" data-action="delete-config" data-id="${esc(c.id)}" aria-label="Excluir configuração">Excluir</button></div></article>`).join('');
     return `${pageHeader('sua biblioteca', 'Minhas sensibilidades', 'Guarde ajustes, volte a eles e compare o que você mudou.', `<button class="btn btn-primary" data-go="gerador">${icon('plus')} Nova configuração</button>`)}
-      <div class="notice-box" style="margin-bottom:14px"><span class="n-icon">${icon('info')}</span><div>Configurações são individuais e ficam neste navegador nesta versão. Você pode editar os valores manualmente a qualquer momento.</div></div>
+      <div class="notice-box" style="margin-bottom:14px"><span class="n-icon">${icon('info')}</span><div>Suas configurações são separadas por conta e sincronizadas com o Firestore. Você pode editar os valores manualmente a qualquer momento.</div></div>
       ${configs.length ? `<div class="config-list">${cards}</div>` : emptyState('Sua biblioteca está vazia', 'Gere uma configuração e salve o resultado para encontrá-lo aqui.', `<button class="btn btn-primary" data-go="gerador">${icon('target')} Abrir gerador</button>`)}`;
   }
 
@@ -397,7 +614,7 @@
     ];
     return `${pageHeader('central de aprendizado', 'Guias e tutoriais', 'Orientações práticas para conhecer as ferramentas e testar configurações com consistência.')}
       <div class="notice-box" style="margin-bottom:14px"><span class="n-icon">${icon('info')}</span><div>Os guias escritos estão disponíveis. Os vídeos cinematográficos e tutoriais em vídeo do briefing ainda precisam ser produzidos e adicionados ao projeto.</div></div><div class="guide-grid">${guides.map(([n,title,desc,steps]) => `<article class="card guide-card"><div class="guide-number">${n}</div><h3>${title}</h3><p>${desc}</p><ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol></article>`).join('')}</div>
-      <section class="card" style="padding:15px;margin-top:13px"><div class="card-head"><div><h2>Identidade e créditos</h2><p>Créditos informados para esta edição do Frost Sensi</p></div></div><div class="credit-list"><div class="credit-item"><small>Patrocínio</small><strong>Egoísta</strong></div><div class="credit-item"><small>Criador</small><strong>Oliver Manoel</strong></div><div class="credit-item"><small>Parceria</small><strong>Pegasus Websites</strong></div></div></section>`;
+      <section class="card" style="padding:15px;margin-top:13px"><div class="card-head"><div><h2>Identidade e créditos</h2><p>Créditos informados para esta edição do Frost Sensi</p></div></div><div class="credit-list"><div class="credit-item"><small>Patrocínio</small><strong>Egoísta</strong></div><div class="credit-item"><small>Patrocínio</small><strong>Rick</strong></div><div class="credit-item"><small>Criador</small><strong>Oliver Manoel</strong></div><div class="credit-item"><small>Parceria</small><strong>Pegasus Websites</strong></div></div></section>`;
   }
 
   function renderCentral() {
@@ -408,7 +625,7 @@
     const rated = state.history.filter(h => h.feedback === 'melhorou').length;
     const recent = state.history.slice(0, 4);
     return `${pageHeader('análise individual', 'Central Frost', 'Visão individual das suas informações e recomendações. Não exibe dados de outros jogadores.')}
-      <div class="card central-hero"><div class="central-emblem">F</div><div class="central-hero-copy"><h2>Central Frost · visão do jogador</h2><p>Este painel resume a cobertura dos dados disponíveis e o histórico pessoal registrado neste navegador.</p></div><button class="btn btn-primary" data-go="gerador">Nova recomendação ${icon('arrow')}</button></div>
+      <div class="card central-hero"><div class="central-emblem">F</div><div class="central-hero-copy"><h2>Central Frost · visão do jogador</h2><p>Este painel resume a cobertura dos dados disponíveis e o histórico da sua conta.</p></div><button class="btn btn-primary" data-go="gerador">Nova recomendação ${icon('arrow')}</button></div>
       <div class="section-grid two-col"><section class="card confidence-card"><div class="card-head"><div><h2>Cobertura dos dados</h2><p>Representa informações preenchidas, não chance de acertar ou garantia de desempenho</p></div><span class="pill">DADOS</span></div><div class="confidence-score">${score}<small> / 100</small></div><div class="meter"><span style="width:${score}%"></span></div><div class="confidence-details">${[['✓',Boolean(state.profile.name),'Perfil de jogador'],['✓',Boolean(state.device.model || state.device.brand),'Marca ou modelo'],['✓',Boolean(state.device.ram),'RAM informada'],['✓',Boolean(state.device.processor),'Processador informado'],['✓',Boolean(state.device.dpi),'DPI informado'],['✓',feedbackCount>0,'Feedback de teste']].map(([mark,ok,label]) => `<div class="confidence-detail ${ok?'':'missing'}"><span>${ok ? mark : '○'}</span><span>${label} ${ok ? '· preenchido' : '· pendente'}</span></div>`).join('')}</div></section>
       <section class="card" style="padding:16px"><div class="card-head"><div><h2>Resumo das avaliações</h2><p>Somente feedback que você registrou</p></div></div>${feedbackCount ? `<div class="stat-grid" style="grid-template-columns:repeat(2,1fr)"><article class="card stat-card"><div class="stat-label">Melhorou</div><div class="stat-value">${rated}</div><div class="stat-foot">relato pessoal</div></article><article class="card stat-card"><div class="stat-label">Avaliadas</div><div class="stat-value">${feedbackCount}</div><div class="stat-foot">total de avaliações</div></article></div><div class="notice-box" style="margin-top:12px">O sistema guarda suas avaliações para consulta. Nesta versão, elas não atualizam automaticamente a fórmula de recomendação.</div>` : emptyState('Sem avaliações ainda', 'Avalie o resultado após testar uma configuração no modo de treinamento.', `<button class="btn" data-go="gerador">Ir para o gerador</button>`, 'spark')}</section></div>
       <section class="card" style="padding:16px;margin-top:14px"><div class="card-head"><div><h2>Ajustes recentes</h2><p>Seus últimos registros, sem agregação com outros jogadores</p></div><button class="btn btn-quiet" data-go="historico">Ver histórico ${icon('arrow')}</button></div>${recent.length ? `<div class="activity-list">${recent.map(h => `<div class="activity-row"><span class="activity-mark">${icon('target')}</span><span class="activity-text"><strong>${esc(h.name || 'Recomendação Frost')} · geral ${esc(h.values?.general ?? '—')}</strong><small>${esc(h.deviceName || 'Aparelho não informado')} · ${formatDate(h.createdAt, true)}</small></span><span class="pill ${h.feedback==='melhorou'?'pill-green':'pill-muted'}">${esc(h.feedback || 'sem avaliação')}</span></div>`).join('')}</div>` : emptyState('Nenhum ajuste registrado', 'Gere uma recomendação para criar seu primeiro registro individual.', `<button class="btn" data-go="gerador">Abrir gerador</button>`)}</section>`;
@@ -566,10 +783,11 @@
   }
 
   function renderSettings() {
-    return `${pageHeader('preferências e dados', 'Configurações', 'Dados de jogo, configurações e histórico ficam neste aparelho. O login Google e os registros VIP são guardados no Firebase.')}
+    const storageLabel = cloudReady ? 'Firestore + cópia local neste aparelho' : 'Cópia local · aguardando conexão com Firestore';
+    return `${pageHeader('preferências e dados', 'Configurações', 'Seus dados são separados por conta Google e sincronizados no Firestore; o navegador mantém uma cópia para uso neste aparelho.')}
       <section class="card theme-card"><div class="card-head"><div><h2>Aparência do site</h2><p>Escolha o tema que prefere neste aparelho.</p></div><span class="pill">TEMA</span></div><div class="theme-options"><button class="btn theme-choice ${state.settings.theme === 'light' ? 'selected' : ''}" type="button" data-action="set-theme" data-theme-choice="light" aria-pressed="${state.settings.theme === 'light'}"><span aria-hidden="true">☀</span> Modo claro</button><button class="btn theme-choice ${state.settings.theme !== 'light' ? 'selected' : ''}" type="button" data-action="set-theme" data-theme-choice="dark" aria-pressed="${state.settings.theme !== 'light'}"><span aria-hidden="true">◐</span> Modo escuro</button></div></section>
-      <div class="section-grid two-col"><section class="card" style="padding:17px"><div class="card-head"><div><h2>Dados e cópias de segurança</h2><p>Exportar ou restaurar arquivos neste próprio dispositivo</p></div></div><div class="readout"><small>ARMAZENAMENTO</small><strong>Navegador do aparelho · localStorage</strong></div><div class="device-readout"><div class="readout"><small>PERFIL</small><strong>${state.profile.name ? 'Configurado' : 'Ainda não configurado'}</strong></div><div class="readout"><small>CONFIGURAÇÕES</small><strong>${state.configs.length}</strong></div><div class="readout"><small>HISTÓRICO</small><strong>${state.history.length}</strong></div><div class="readout"><small>AVATAR</small><strong>${state.profile.avatar ? 'Salvo neste aparelho' : 'Nenhum'}</strong></div></div><div class="divider"></div><input id="importFile" type="file" accept="application/json,.json" hidden><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-action="export">Exportar backup JSON</button><button class="btn" data-action="import">Restaurar backup JSON</button><button class="btn btn-danger" data-action="reset">Apagar dados locais</button></div><p class="micro" style="margin-top:12px">O backup não é enviado para lugar algum. Guarde o arquivo com cuidado. Limpar os dados do navegador pode apagar seu perfil e histórico. Os dados não são criptografados; outra pessoa com acesso ao mesmo perfil do navegador também pode abri-los.</p></section>
-      <section class="card" style="padding:17px"><div class="card-head"><div><h2>Usar no celular</h2><p>Instalação opcional como aplicativo web</p></div><span class="pill pill-green">PWA</span></div><div class="signal-list"><div class="signal-row"><span class="signal-dot"></span><div><strong>Instalar no Android</strong><small>Abra no Chrome. Quando disponível, use o botão abaixo; também pode instalar pelo menu do navegador.</small></div></div><div class="signal-row"><span class="signal-dot"></span><div><strong>Adicionar no iPhone</strong><small>Abra no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.</small></div></div><div class="signal-row"><span class="signal-dot"></span><div><strong>Abrir sem internet</strong><small>Depois da primeira abertura online e do cache do app, as telas e os dados locais funcionam offline neste navegador.</small></div></div></div><div class="divider"></div><button class="btn btn-primary" data-action="install-app">Instalar Frost Sensi</button><div class="notice-box" style="margin-top:12px"><span class="n-icon">${icon('info')}</span><div>O GitHub Pages entrega os arquivos públicos do app. A instalação adiciona o site à tela inicial; o manifesto descreve o nome, os ícones e a aparência do app.</div></div></section></div>`;
+      <div class="section-grid two-col"><section class="card" style="padding:17px"><div class="card-head"><div><h2>Dados da conta e cópias</h2><p>O conteúdo acompanha sua conta Google</p></div></div><div class="readout"><small>SINCRONIZAÇÃO</small><strong>${storageLabel}</strong></div><div class="device-readout"><div class="readout"><small>PERFIL</small><strong>${state.profile.name ? 'Configurado' : 'Ainda não configurado'}</strong></div><div class="readout"><small>CONFIGURAÇÕES</small><strong>${state.configs.length}</strong></div><div class="readout"><small>HISTÓRICO</small><strong>${state.history.length}</strong></div><div class="readout"><small>FOTO DE PERFIL</small><strong>${state.profile.avatar ? 'Sincronizada na conta' : googleProfile.photoURL ? 'Foto Google' : 'Nenhuma'}</strong></div></div><div class="divider"></div><input id="importFile" type="file" accept="application/json,.json" hidden><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-action="sync-now" ${!activeAccountUid || !cloudReady ? 'disabled' : ''}>Sincronizar agora</button><button class="btn" data-action="export">Baixar backup JSON</button><button class="btn" data-action="import">Restaurar backup JSON</button><button class="btn btn-danger" data-action="reset">Apagar dados desta conta</button></div><p class="micro" style="margin-top:12px">Perfil, aparelho, preferências, configurações e histórico são gravados em documentos separados por conta no Firestore. A cópia local permite continuar no mesmo navegador sem conexão; ela sincroniza quando o Firebase estiver disponível. O backup JSON continua sob seu controle e não é enviado automaticamente.</p></section>
+      <section class="card" style="padding:17px"><div class="card-head"><div><h2>Usar no celular</h2><p>Instalação opcional como aplicativo web</p></div><span class="pill pill-green">PWA</span></div><div class="signal-list"><div class="signal-row"><span class="signal-dot"></span><div><strong>Instalar no Android</strong><small>Abra no Chrome. Quando disponível, use o botão abaixo; também pode instalar pelo menu do navegador.</small></div></div><div class="signal-row"><span class="signal-dot"></span><div><strong>Adicionar no iPhone</strong><small>Abra no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.</small></div></div><div class="signal-row"><span class="signal-dot"></span><div><strong>Abrir sem internet</strong><small>O app e a cópia local continuam neste aparelho. A nuvem sincroniza novamente quando a conexão voltar.</small></div></div></div><div class="divider"></div><button class="btn btn-primary" data-action="install-app">Instalar Frost Sensi</button><div class="notice-box" style="margin-top:12px"><span class="n-icon">${icon('info')}</span><div>O GitHub Pages entrega os arquivos públicos do app. A instalação adiciona o site à tela inicial; o manifesto descreve o nome, os ícones e a aparência do app.</div></div></section></div>`;
   }
 
   function renderInfoDialog(title, body, extra = '') {
@@ -601,12 +819,12 @@
   function deleteConfig(id) {
     const c = state.configs.find(x => x.id === id); if (!c) return;
     if (!window.confirm(`Excluir “${c.name}” da sua biblioteca? O registro no histórico será mantido.`)) return;
-    state.configs = state.configs.filter(x => x.id !== id); persist(); render(); toast('Configuração removida.');
+    recordPendingDelete('configs', id); state.configs = state.configs.filter(x => x.id !== id); persist(); render(); toast('Configuração removida.');
   }
   function deleteHistory(id) {
     const h = state.history.find(x => x.id === id); if (!h) return;
     if (!window.confirm('Excluir este registro do histórico?')) return;
-    state.history = state.history.filter(x => x.id !== id);
+    recordPendingDelete('history', id); state.history = state.history.filter(x => x.id !== id);
     if (state.currentResult?.id === id) state.currentResult = null;
     persist(); render(); toast('Registro excluído.');
   }
@@ -664,7 +882,7 @@
     else if (kind === 'edit-config') editConfig(id);
     else if (kind === 'rename-config') { const c = state.configs.find(x => x.id === id); if (c) { const name = window.prompt('Novo nome para a configuração:', c.name); if (name !== null && name.trim()) { c.name = name.trim().slice(0,50); persist(); render(); toast('Nome atualizado.'); } } }
     else if (kind === 'use-config') useConfig(id);
-    else if (kind === 'clear-generator') { state.currentResult = null; render(); }
+    else if (kind === 'clear-generator') { state.currentResult = null; persist(); render(); }
     else if (kind === 'refine') { toast('Altere um sintoma ou um valor atual no formulário e gere outra recomendação.'); document.getElementById('generatorForm')?.scrollIntoView({behavior:'smooth',block:'start'}); }
     else if (kind === 'export') exportData();
     else if (kind === 'import') document.getElementById('importFile')?.click();
@@ -675,6 +893,7 @@
     else if (kind === 'remove-vip') removeVip(id);
     else if (kind === 'clear-vip-form') { const form = document.getElementById('vipForm'); form?.reset(); if (document.getElementById('vipStartDate')) document.getElementById('vipStartDate').value = localDateValue(); updateVipExpiryPreview(); }
     else if (kind === 'reset') resetData();
+    else if (kind === 'sync-now') flushCloudSave().then(saved => { if (saved) toast('Dados sincronizados com sua conta.'); }).catch(() => toast('A cópia local foi mantida; a sincronização será tentada novamente.', true));
   });
 
   document.addEventListener('submit', event => {
@@ -682,12 +901,12 @@
       event.preventDefault(); const fd = new FormData(event.target);
       state.profile.name = String(fd.get('name') || '').trim(); state.profile.nickname = String(fd.get('nickname') || '').trim().replace(/^@/, '');
       state.profile.style = String(fd.get('style') || 'equilibrado'); state.profile.preferences = String(fd.get('preferences') || '').trim();
-      persist(); render(); toast('Perfil salvo neste navegador.');
+      persist(); render(); toast('Perfil salvo na sua conta e neste aparelho.');
     }
     if (event.target.id === 'deviceForm') {
       event.preventDefault(); const fd = new FormData(event.target);
       state.device = { brand: String(fd.get('brand')||'').trim(), model:String(fd.get('model')||'').trim(), ram:String(fd.get('ram')||'').trim(), processor:String(fd.get('processor')||'').trim(), dpi:String(fd.get('dpi')||'').trim(), refresh:String(fd.get('refresh')||'').trim(), os:String(fd.get('os')||'').trim() };
-      persist(); render(); toast('Dados do aparelho salvos.');
+      persist(); render(); toast('Dados do aparelho salvos na sua conta.');
     }
     if (event.target.id === 'generatorForm') { event.preventDefault(); onGenerate(event.target); }
     if (event.target.id === 'vipForm') { event.preventDefault(); saveVip(event.target); }
@@ -700,7 +919,7 @@
       const file = event.target.files?.[0]; if (!file) return;
       if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { toast('Escolha uma imagem PNG, JPG ou WebP.', true); event.target.value=''; return; }
       if (file.size > 1024 * 1024) { toast('A imagem deve ter até 1 MB.', true); event.target.value=''; return; }
-      const reader = new FileReader(); reader.onload = () => { state.profile.avatar = String(reader.result || ''); if (persist()) { render(); toast('Avatar atualizado.'); } }; reader.readAsDataURL(file);
+      const reader = new FileReader(); reader.onload = async () => { try { state.profile.avatar = await compressAvatar(String(reader.result || '')); if (persist()) { render(); toast('Foto de perfil atualizada e pronta para sincronizar.'); } } catch { toast('Não foi possível preparar essa imagem. Tente outra foto.', true); } }; reader.readAsDataURL(file);
     }
     if (event.target.id === 'importFile') importDataFile(event.target.files?.[0]);
   });
@@ -717,7 +936,7 @@
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { toast('O backup precisa ter menos de 10 MB.', true); return; }
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const payload = JSON.parse(String(reader.result || '{}'));
         const data = payload?.data;
@@ -726,12 +945,19 @@
         const profile = { ...defaults.profile, ...data.profile };
         if (!['equilibrado', 'rush', 'precisao'].includes(profile.style)) profile.style = 'equilibrado';
         if (typeof profile.avatar !== 'string' || profile.avatar.length > 1400000 || (profile.avatar && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(profile.avatar))) profile.avatar = '';
+        if (profile.avatar.length > 350000) profile.avatar = await compressAvatar(profile.avatar);
+        const importedConfigs = data.configs.filter(item => item && typeof item === 'object').slice(0, 200);
+        const importedHistory = data.history.filter(item => item && typeof item === 'object').slice(0, 1000);
+        const importedConfigIds = new Set(importedConfigs.map(item => String(item.id || '')));
+        const importedHistoryIds = new Set(importedHistory.map(item => String(item.id || '')));
+        state.configs.filter(item => !importedConfigIds.has(String(item.id || ''))).forEach(item => recordPendingDelete('configs', item.id));
+        state.history.filter(item => !importedHistoryIds.has(String(item.id || ''))).forEach(item => recordPendingDelete('history', item.id));
         state = {
           ...defaults, ...data,
           profile: { ...profile, id: typeof profile.id === 'string' ? profile.id : defaults.profile.id },
           device: { ...defaults.device, ...(data.device || {}) },
-          configs: data.configs.filter(item => item && typeof item === 'object').slice(0, 200),
-          history: data.history.filter(item => item && typeof item === 'object').slice(0, 1000),
+          configs: importedConfigs,
+          history: importedHistory,
           settings: { ...defaults.settings, ...(data.settings || {}) },
           currentResult: data.currentResult && typeof data.currentResult === 'object' ? data.currentResult : null
         };
@@ -745,8 +971,8 @@
     reader.readAsText(file);
   }
   function resetData() {
-    if (!window.confirm('Apagar perfil, aparelho, configurações e histórico deste navegador? Esta ação não pode ser desfeita.')) return;
-    state = blankState(); compareIds = []; applyTheme(); persist(); go('inicio'); toast('Dados locais apagados.');
+    if (!window.confirm('Apagar perfil, aparelho, configurações e histórico desta conta? Esta ação não pode ser desfeita.')) return;
+    recordClearAll(); state = blankState(); compareIds = []; applyTheme(); persist(); go('inicio'); toast('Dados desta conta apagados.');
   }
 
   menuToggle.addEventListener('click', () => {
@@ -772,16 +998,21 @@
   else mobileMenuQuery.addListener(handleMenuViewportChange);
   document.getElementById('noticeClose').addEventListener('click', () => document.querySelector('.local-notice')?.remove());
   window.addEventListener('frostsensi:google-profile', event => {
+    const detail = event.detail;
     googleProfile = {
-      displayName: typeof event.detail?.displayName === 'string' ? event.detail.displayName.trim() : '',
-      photoURL: typeof event.detail?.photoURL === 'string' ? event.detail.photoURL : '',
-      vip: event.detail?.vip && typeof event.detail.vip === 'object' ? event.detail.vip : null
+      uid: typeof detail?.uid === 'string' ? detail.uid : '',
+      displayName: typeof detail?.displayName === 'string' ? detail.displayName.trim() : '',
+      photoURL: typeof detail?.photoURL === 'string' ? detail.photoURL : '',
+      vip: detail?.vip && typeof detail.vip === 'object' ? detail.vip : null
     };
-    adminAllowed = Boolean(event.detail?.isAdmin);
+    adminAllowed = Boolean(detail?.isAdmin);
     document.getElementById('adminNav').hidden = !adminAllowed;
     if (!adminAllowed && currentPage === 'admin') currentPage = 'inicio';
-    updateIdentity();
-    render();
+    switchAccount(detail).then(() => { updateIdentity(); render(); }).catch(error => {
+      console.error('Não foi possível carregar os dados desta conta.', error);
+      updateCloudSyncStatus('Não foi possível abrir a cópia desta conta', 'error');
+      render();
+    });
   });
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();

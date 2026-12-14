@@ -1,31 +1,31 @@
 # Frost Sensi — conectar e configurar o Firebase
 
-## O que o app envia ao Firebase
+## O que é salvo
 
-- O login usa apenas Google Authentication.
-- `userDirectory/{uid}` guarda UID, e-mail, nome Google e data de atualização. O painel administrativo usa esse diretório para localizar contas.
-- `vipEntitlements/{uid}` guarda plano, início, vencimento, data de atualização e UID do administrador que fez a alteração.
-- Perfil de jogo, dados do aparelho, sensibilidades, configurações, avatar enviado manualmente e histórico continuam apenas no navegador. A foto do Google é exibida pela URL fornecida pelo provedor e não é carregada no Storage.
-- Não há Cloud Storage nem Cloud Functions nessa versão. A lista e as métricas do painel VIP são calculadas a partir das duas coleções acima e podem funcionar no plano Spark.
+- O login usa somente Google Authentication.
+- `userDirectory/{uid}` guarda UID, e-mail, nome Google e data de atualização para o painel localizar contas.
+- `vipEntitlements/{uid}` guarda plano, início, vencimento, data de atualização e UID do administrador.
+- `players/{uid}` guarda perfil, aparelho, preferências, tema atual e recomendação atual. As subcoleções `players/{uid}/configs` e `players/{uid}/history` guardam a biblioteca e o histórico.
+- Cada jogador só lê e grava os próprios dados. O administrador não recebe acesso aos dados de jogo.
+- Uma cópia por conta no `localStorage` mantém a interface utilizável no mesmo aparelho. Alterações sincronizam quando o Firestore está disponível; o botão **Sincronizar agora** e o logout aguardam a gravação. Se a conexão cair, as alterações pendentes ficam na cópia local e são retomadas quando a conexão voltar.
+- Um avatar escolhido pelo jogador é reduzido para WebP antes de ser gravado no documento de perfil. A foto do Google é exibida pela URL do provedor. Não é necessário ativar Firebase Storage nem Cloud Functions.
 
 ## Configuração no Firebase Console
 
-1. Crie um projeto Firebase e registre um app Web.
+1. O arquivo `firebase-config.js` já contém a configuração pública do app Web Frost Sensi. Confira no Console se ela corresponde ao projeto que você quer usar.
 2. Em **Authentication → Sign-in method**, ative o provedor **Google**.
-3. Em **Authentication → Settings → Authorized domains**, autorize o domínio final do GitHub Pages. Para um site de projeto, autorize `usuario.github.io`; confira também o caminho publicado.
+3. Em **Authentication → Settings → Authorized domains**, autorize o domínio final do GitHub Pages. Para um site de projeto, inclua o domínio `usuario.github.io`.
 4. Crie o banco **Cloud Firestore**.
-5. Publique as regras de `firestore.rules` com Firebase CLI ou copie-as para **Firestore → Rules** no Console.
-6. Copie `apiKey`, `authDomain`, `projectId` e `appId` da configuração pública do app Web para `firebase-config.js`.
+5. Publique as regras de `firestore.rules` com Firebase CLI ou copie o conteúdo para **Firestore → Rules** no Console.
+6. Publique o site por HTTPS. Faça login para confirmar a gravação do diretório, dos dados pessoais e do VIP.
 
-Os valores da configuração Web identificam o app público. Não compartilhe nem coloque no frontend uma chave de service account, chave privada ou segredo de servidor.
+A configuração Web é pública e serve para identificar o app. Não coloque no frontend uma chave de service account, chave privada ou segredo de servidor.
 
 ## Acesso ao painel VIP
 
-O menu **Administração VIP** aparece para a conta verificada `frostsensi5@gmail.com`. O painel permite conceder, editar e remover VIP e lista nome, e-mail, status, plano, data de início e vencimento. Os únicos planos são mensal (R$ 35,00) e anual (R$ 300,00); o vencimento é calculado pela duração a partir da data de início. A conta escolhida precisa ter entrado ao menos uma vez depois da instalação deste diretório.
+O menu **Administração VIP** aparece para a conta verificada `frostsensi5@gmail.com`. O painel permite conceder, editar e remover VIP e lista nome, e-mail, status, plano, início e vencimento. Os únicos planos são mensal (R$ 35,00) e anual (R$ 300,00); o vencimento é calculado pela duração a partir da data de início. A conta escolhida precisa ter feito login ao menos uma vez para aparecer no diretório.
 
-As regras do Firestore repetem a autorização no servidor: somente o administrador verificado pode listar contas, listar VIPs e alterar/remover concessões. Cada jogador só pode ler seu próprio registro VIP; não pode alterar a própria concessão. Os dados de jogo não são acessíveis por esse painel.
-
-Esse escopo usa Firestore e não precisa de Storage nem Cloud Functions. A página de planos abre uma conversa de WhatsApp com o plano e o preço já preenchidos. Não há cobrança automática: após combinar e confirmar o pagamento, o administrador registra o VIP no painel.
+As regras também verificam a autorização no Firestore: só o administrador verificado pode listar contas, listar VIPs e alterar concessões. Cada jogador só pode ler o próprio VIP. O código não precisa de Storage nem Cloud Functions.
 
 ## Publicar as regras
 
@@ -38,9 +38,11 @@ firebase deploy --only firestore:rules
 
 O `firebase.json` já aponta para `firestore.rules`. Confira o projeto ativo antes de publicar.
 
-## Observações
+## Uso e limites
 
-- Hospede os arquivos estáticos no GitHub Pages por HTTPS; o Firebase atende autenticação e os dois conjuntos de documentos.
-- Usuários e VIPs só aparecem no painel quando o app consegue conectar ao Firestore e as regras já foram publicadas.
-- Dados de jogo antigos continuam no navegador e não são sincronizados. O backup JSON continua sendo o meio manual de transportar esses dados.
-- Se o usuário não conseguir abrir a tela administrativa, confira o e-mail verificado da conta, domínio autorizado, Firestore criado e regras publicadas.
+- O app estático pode ficar no GitHub Pages; Auth e Firestore são serviços Firebase.
+- A primeira migração tenta associar os dados antigos do navegador à primeira conta Google que entrar naquele aparelho. Depois, cada conta usa sua própria cópia local.
+- Se o app abrir sem conexão, ele conserva alterações no aparelho. Ao voltar a ficar online, ele tenta reconciliar as alterações pendentes e sincronizar.
+- Para a foto manual, o app comprime a imagem e mantém o perfil abaixo do limite de documento do Firestore. Configurações e histórico ficam em documentos separados para evitar acumular tudo em um só documento.
+- O painel e os dados em nuvem só funcionam depois de habilitar Google Auth, criar Firestore e publicar as regras.
+- As conversas de pagamento abrem no WhatsApp; a confirmação e a concessão VIP continuam manuais.

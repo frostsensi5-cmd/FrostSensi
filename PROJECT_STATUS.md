@@ -1,53 +1,59 @@
 # Estado do projeto — Frost Sensi
 
 **Atualizado em:** 13 de dezembro de 2026  
-**Fase:** protótipo PWA com login Google, painel de gestão VIP, temas claro/escuro e interface responsiva.
+**Fase:** protótipo PWA estático com login Google, Firestore por conta, painel VIP e interface responsiva.
 
-## Escopo atual
+## Escopo
 
-Frontend estático para jogadores de Free Fire, preparado para GitHub Pages. O login é somente com Google. O perfil de jogo, dados do aparelho, configurações e histórico continuam locais; o Firestore guarda apenas o diretório de contas e os registros VIP. A conta administradora é `frostsensi5@gmail.com`.
+O frontend é preparado para GitHub Pages. Login apenas com Google. O Firestore guarda dados de cada conta e concessões VIP; `localStorage` mantém uma cópia isolada por UID para uso no aparelho. Administrador VIP: `frostsensi5@gmail.com`.
 
-## Concluído
+## Concluído nesta revisão
 
-- Identidade visual Frost Sensi em preto, azul elétrico e tons de gelo, com molduras nos logos e favicon baseado na arte fornecida.
-- Layout responsivo, navegação móvel, suporte PWA e cache da interface v14.
-- Login Google por pop-up e apresentação do nome e foto Google; avatar enviado manualmente permanece no dispositivo.
-- Painel administrativo para conceder, editar e remover VIP, com lista de contas, status, plano, início, vencimento e métricas gerais.
-- O plano e o estado VIP também aparecem no perfil do jogador e na página de planos após consultar o Firestore.
-- Regras Firestore preparadas para limitar o painel ao e-mail administrador verificado e impedir que jogadores editem o próprio VIP.
-- Opções de tema claro e escuro salvas neste dispositivo.
-- Avatar circular no cabeçalho e ícones de navegação com contraste reforçado.
-- Gerador local, biblioteca de sensibilidades, histórico, comparação e backup JSON.
-- Guia `FIREBASE_SETUP.md` com etapas para ativar Auth, criar Firestore e publicar regras. Não se usa Storage ou Cloud Functions para o painel VIP desta versão.
+- Sincronização de perfil, aparelho, tema, recomendação atual, biblioteca e histórico em `players/{uid}` e subcoleções, com cópia local separada por usuário.
+- Carregamento dos dados junto do login, gravação automática com atraso curto e tentativa de envio ao sair; o indicador mostra sincronização ou cópia local pendente.
+- Migração dos dados legados deste navegador para a primeira conta que entrar nele; dados sem conexão ficam em fila local e são reconciliados ao voltar online.
+- Avatar manual reduzido para WebP de até 320 px antes de sincronizar, sem precisar de Storage.
+- Botão de menu móvel com ícone visível e atalho separado de engrenagem para Configurações.
+- Mais controles para todos no gerador: intensidade da correção e perfil sugerido do botão de disparo.
+- Status do VIP mais visível na tela inicial, perfil e planos. Benefício exclusivo VIP ainda depende da escolha do cliente.
+- Patrocínios Egoísta e Rick, criador Oliver Manoel e parceria Pegasus Websites.
+- Identidade visual Frost Sensi em preto, azul elétrico e tons de gelo; avatar circular, ícones da navegação com contraste, tema claro/escuro e favicon do logo.
+- Painel administrativo protegido por regra Firestore, com concessões mensal/anual, vencimento automático, lista e métricas gerais.
 
-## Configuração pendente no Firebase
+## Ativação no Firebase ainda necessária
 
-1. Criar projeto Firebase, ativar Google Authentication e autorizar o domínio final do GitHub Pages.
-2. Criar Cloud Firestore e publicar `firestore.rules`.
-3. Conferir os valores públicos de configuração Web em `firebase-config.js`.
-4. Publicar a versão e confirmar o login, a escrita do diretório de contas e a gestão VIP no domínio final.
+1. Confirmar que a configuração pública Web em `firebase-config.js` aponta para o projeto Firebase escolhido.
+2. Ativar Google Authentication, criar Cloud Firestore e autorizar o domínio GitHub Pages.
+3. Publicar `firestore.rules` no mesmo projeto e publicar o site atualizado por HTTPS.
+4. Entrar com Google para registrar cada conta no diretório e validar a leitura e gravação do perfil.
 
-Até Firestore e regras estarem ativos, o painel administrativo não consegue carregar contas nem gravar VIP. Uma conta aparece no painel depois que entrar com Google e seu diretório for salvo.
+O código já implementa a integração cliente do Firestore; login e sincronização dependem de um projeto ativo, Firestore criado e regras publicadas.
 
-## Limites atuais
+## Pendências de produto e publicação
 
-- Há dois planos no site: mensal por R$ 35,00 e anual por R$ 300,00. O botão de cada plano abre o WhatsApp com a mensagem correspondente; o pagamento e a ativação são tratados manualmente.
-- A duração escolhida calcula o vencimento no painel administrativo: um mês para Mensal e doze meses para Anual.
-- Dados de jogo não são sincronizados entre aparelhos; continuam em `localStorage` e podem ser exportados por backup JSON.
-- O painel consulta apenas `userDirectory` e `vipEntitlements`; não lê perfil de jogo, aparelho, sensibilidades ou histórico.
-- Sem Storage, fotos Google são carregadas pela URL do provedor; avatar enviado manualmente continua local.
-- O escopo do painel VIP pode usar Firestore no Spark, sem Cloud Functions.
-- O endereço e repositório final do GitHub Pages ainda precisam ser definidos e autorizados.
+- Definir o benefício concreto que será exclusivo do VIP. As configurações novas do gerador ficam disponíveis para todas as contas.
+- Confirmar escala e calibrar regras do gerador com jogadores/aparelhos reais; os ajustes continuam identificados como heurísticas iniciais.
+- Definir repositório, branch/pasta e URL final do GitHub Pages, e autorizar o domínio Google.
+- Configurar e publicar as regras Firebase e verificar a conexão real do projeto.
+- Testar login, sincronização entre aparelhos, modo sem conexão, painel VIP e interface em celulares reais após publicar.
+- Completar vídeos e materiais de apresentação, se ainda fizerem parte da entrega do cliente.
 
-## Verificações desta edição
+## Limites conhecidos
 
-- Nenhum teste automatizado ou validação em navegador/aparelho foi executado nesta edição.
-- As regras estão preparadas no projeto, mas ainda precisam ser publicadas no Firebase real.
+- Sem rede, o app mantém uma cópia por conta no aparelho; a sincronização aguarda conexão. O login Google inicial ainda precisa de internet.
+- As regras separam os dados pelo UID da conta. O administrador de VIP não consegue ler configurações nem histórico de jogadores.
+- O avatar enviado é comprimido e gravado no Firestore; não há Firebase Storage.
+- Pagamento é combinado pelo WhatsApp e a concessão VIP continua manual.
+- O PWA em cache mantém a interface; operações da nuvem dependem de Firebase disponível.
+
+## Verificações
+
+Nenhum teste automatizado ou validação em navegador/aparelho foi executado nesta revisão. As regras e o site ainda precisam ser publicados no projeto/domínio real.
 
 ## Arquivos principais
 
-- `index.html`, `style.css`, `frost-brand.css`, `theme.css`: estrutura e aparência.
-- `auth.js`, `firebase-config.js`: login Google e conexão com Firebase.
-- `script.js`: páginas, dados locais, gestão VIP e escolha de tema.
-- `firestore.rules`, `firebase.json`: permissões e publicação das regras.
+- `index.html`, `style.css`, `frost-brand.css`, `theme.css`: interface e identidade visual.
+- `auth.js`, `firebase-config.js`: login Google, Firestore, dados de conta e concessões VIP.
+- `script.js`: páginas, cópia local, sincronização, gerador e gestão VIP.
+- `firestore.rules`, `firebase.json`: regras e publicação do Firestore.
 - `manifest.json`, `sw.js`: instalação PWA e cache da interface.

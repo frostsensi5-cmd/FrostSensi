@@ -54,6 +54,20 @@ button.avatar-top { min-width: 44px; padding: 0; line-height: 1; border-radius: 
 .admin-vip-form .field-hint { color: #9eb2c2; }
 .site-footer a.partner-link { color: #a9e7ff; text-decoration: underline; text-decoration-color: rgba(116, 210, 247, .45); text-underline-offset: 3px; }
 .site-footer a.partner-link:hover { color: #e5f9ff; text-decoration-color: currentColor; }
+.mobile-settings { display: none; }
+#menuToggle svg, .mobile-settings svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mobile-menu, .mobile-settings { color: #c8edff; border-color: rgba(99, 184, 220, .25); background: rgba(27, 82, 110, .17); }
+.mobile-menu:hover, .mobile-settings:hover { color: #fff; border-color: rgba(106, 204, 244, .52); background: rgba(30, 119, 159, .25); }
+.vip-account-banner { display: flex; align-items: center; gap: 13px; margin: 13px 0; padding: 13px 15px; border-color: rgba(95, 187, 229, .28); background: linear-gradient(105deg, rgba(20, 74, 102, .68), rgba(13, 28, 46, .82)); }
+.vip-account-mark { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; color: #b7eaff; border: 1px solid rgba(128, 207, 242, .28); border-radius: 11px; background: rgba(45, 142, 184, .19); }
+.vip-account-mark svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.vip-account-banner > div { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.vip-account-banner strong { color: #e7f6ff; font-size: 13px; }
+.vip-account-banner small { color: #a8c4d5; font-size: 11px; }
+#cloudSyncStatus { display: block; margin-top: 4px; color: #a6bac9; font-size: 10px; }
+#cloudSyncStatus[data-state="saved"] { color: #75d3a9; }
+#cloudSyncStatus[data-state="pending"] { color: #80cfff; }
+#cloudSyncStatus[data-state="error"] { color: #ffbf9e; }
 
 html[data-theme="light"] { color-scheme: light; --bg: #f2f7fb; --line: rgba(74, 119, 151, .17); --line2: rgba(79, 139, 176, .28); --text: #20394d; --muted: #627c90; }
 html[data-theme="light"] body {
@@ -109,6 +123,16 @@ html[data-theme="light"] .site-footer > span:first-child, html[data-theme="light
 html[data-theme="light"] .site-footer small { color: #71889a; }
 html[data-theme="light"] .site-footer a.partner-link { color: #176f98; text-decoration-color: rgba(51, 138, 177, .4); }
 html[data-theme="light"] .site-footer a.partner-link:hover { color: #0d4f70; }
+html[data-theme="light"] .mobile-menu, html[data-theme="light"] .mobile-settings { color: #176f98; border-color: rgba(51, 138, 177, .25); background: rgba(93, 183, 220, .1); }
+html[data-theme="light"] .mobile-menu:hover, html[data-theme="light"] .mobile-settings:hover { color: #0d4f70; background: rgba(93, 183, 220, .2); }
+html[data-theme="light"] .vip-account-banner { background: linear-gradient(105deg, #e6f6fc, #f7fbfd); border-color: rgba(57, 144, 180, .23); }
+html[data-theme="light"] .vip-account-mark { color: #176f98; border-color: rgba(51, 138, 177, .22); background: rgba(93, 183, 220, .14); }
+html[data-theme="light"] .vip-account-banner strong { color: #204f69; }
+html[data-theme="light"] .vip-account-banner small { color: #59788d; }
+html[data-theme="light"] #cloudSyncStatus { color: #627c90; }
+html[data-theme="light"] #cloudSyncStatus[data-state="saved"] { color: #287450; }
+html[data-theme="light"] #cloudSyncStatus[data-state="pending"] { color: #176f98; }
+html[data-theme="light"] #cloudSyncStatus[data-state="error"] { color: #a85632; }
 html[data-theme="light"] .theme-choice.selected { color: #155776; background: #e0f4fb; border-color: rgba(48, 143, 183, .36); box-shadow: inset 0 0 0 1px rgba(89, 174, 207, .15); }
 html[data-theme="light"] .admin-table-wrap { border-color: rgba(82, 132, 162, .2); }
 html[data-theme="light"] .admin-table th { color: #4a667b; background: #edf5f9; }
@@ -126,9 +150,14 @@ html[data-theme="light"] .vip-offer-price small { color: #627c90; }
 }
 @media (max-width: 760px) {
   button.avatar-top { width: 29px; height: 29px; min-width: 29px; }
+  .mobile-settings { display: grid; width: 36px; height: 36px; flex: 0 0 36px; }
+  .mobile-menu { width: 36px; height: 36px; flex: 0 0 36px; }
 }
 @media (max-width: 620px) {
   .admin-form-grid { grid-template-columns: 1fr; }
   .vip-offers-grid { grid-template-columns: 1fr; }
   .theme-options > .theme-choice { flex: 1 1 100%; }
+  .vip-account-banner { align-items: flex-start; flex-wrap: wrap; }
+  .vip-account-banner > div { min-height: 36px; align-content: center; }
+  .vip-account-banner > .btn { flex: 1 1 100%; }
 }

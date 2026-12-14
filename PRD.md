@@ -2,11 +2,11 @@
 
 **Versão:** 1.0  
 **Atualizado em:** 13 de dezembro de 2026  
-**Estado:** briefing atualizado. O Firebase ainda não foi criado ou conectado; não é aceite de publicação.
+**Estado:** protótipo implementa login Google e sincronização Firebase; ativação e aceite no domínio final continuam pendentes.
 
 ## Visão geral
 
-Frost Sensi é um painel web para jogadores de Free Fire registrarem o próprio aparelho, testarem ajustes de sensibilidade e guardarem configurações e resultados. O frontend pode ser hospedado em site estático; Google Auth identifica a conta e Firebase guarda as concessões VIP, enquanto os dados de jogo ficam no navegador.
+Frost Sensi é um painel web para jogadores de Free Fire registrarem o próprio aparelho, testarem ajustes de sensibilidade e guardarem configurações e resultados. O frontend pode ser hospedado em site estático; Google Auth identifica a conta e Firestore guarda dados individuais e concessões VIP. O navegador mantém uma cópia local por conta para uso no aparelho.
 
 ## Problema e proposta de valor
 
@@ -41,17 +41,17 @@ Não há meta numérica de conversão ou desempenho aprovada.
 
 - Visão geral, perfil e análise manual do aparelho.
 - Gerador determinístico com critérios explicados.
-- Biblioteca local com edição, favoritos, renomeação, exclusão e comparação.
+- Biblioteca sincronizada por conta com edição, favoritos, renomeação, exclusão e comparação.
 - Histórico e feedback individuais.
 - Guias escritos, Central Frost individual e backup JSON.
 - PWA com `manifest.json`, ação de instalação e cache dos arquivos estáticos para uso offline após a primeira visita online.
-- Login Google e registros VIP/diretório de contas no Firestore fazem parte do escopo; dependem da criação do projeto e da publicação das regras.
-- Perfil de jogo, aparelho, sensibilidades e histórico permanecem locais nesta versão.
+- Login Google, diretório de contas, concessões VIP e dados pessoais no Firestore fazem parte do escopo; dependem da publicação das regras e da ativação do serviço.
+- Perfil de jogo, aparelho, sensibilidades, tema e histórico são sincronizados por conta; a cópia local serve como cache por usuário.
 - Painel administrativo VIP com contas, status, plano, data de início, vencimento e contagens gerais.
-- Tema claro e escuro, com preferência guardada neste aparelho.
+- Tema claro e escuro, com preferência sincronizada por conta.
 - Página de planos Mensal (R$ 35,00) e Anual (R$ 300,00), com contato por WhatsApp e sem checkout automático.
 - Identidade oficial fornecida: logo Frost Sensi, preto, azul elétrico e tons de gelo.
-- Créditos conforme solicitação: patrocínio Egoísta, criador Oliver Manoel e parceria Pegasus Websites.
+- Créditos conforme solicitação: patrocínios Egoísta e Rick, criador Oliver Manoel e parceria Pegasus Websites.
 
 ## Backend solicitado e ainda pendente
 
@@ -59,7 +59,7 @@ Não há meta numérica de conversão ou desempenho aprovada.
 - Compra, pagamento, assinatura ou validação de licença.
 - Telemetria ou analytics.
 
-O login, nome/e-mail Google e registros VIP usam Firebase. Dados de jogo continuam no aparelho; o aviso de privacidade deve refletir esse escopo antes da publicação.
+O login, nome/e-mail Google, perfil, configurações, histórico e registros VIP usam Firebase. O aviso de privacidade deve refletir esse escopo antes da publicação.
 
 ## Mapa de telas
 
@@ -86,15 +86,15 @@ O login, nome/e-mail Google e registros VIP usam Firebase. Dados de jogo continu
 
 ## Requisitos funcionais
 
-- Perfil, aparelho, avatar manual, configurações, avaliações e histórico ficam no navegador.
-- O Firestore guarda `userDirectory/{uid}` e `vipEntitlements/{uid}`. As regras separam acesso do jogador e do administrador.
+- Perfil, aparelho, avatar manual, configurações, avaliações e histórico sincronizam no Firestore; o navegador conserva cópia local por UID.
+- O Firestore guarda `userDirectory/{uid}`, `vipEntitlements/{uid}`, `players/{uid}` e as subcoleções pessoais `configs` e `history`. As regras separam acesso do jogador e do administrador.
 - Somente a conta administradora verificada pode consultar a lista de contas e gerenciar concessões VIP.
 - O administrador seleciona plano mensal ou anual e data de início; vencimento é calculado automaticamente em um ou doze meses.
 - Login deverá usar somente o provedor Google.
 - Backup exporta e restaura um arquivo JSON manualmente no dispositivo.
-- O gerador respeita os limites definidos e apresenta os critérios usados.
+- O gerador permite ajustar a força da correção e o perfil do botão de disparo, para todas as contas, e apresenta os critérios usados.
 - Cada plano tem um link de WhatsApp com uma mensagem preenchida que indica a opção escolhida e o preço.
-- A interface deve permitir alternar entre tema claro e escuro e manter a escolha neste aparelho.
+- A interface deve permitir alternar entre tema claro e escuro e manter a escolha na conta.
 - O menu e os fluxos principais precisam continuar utilizáveis por teclado e toque.
 
 ## Requisitos não funcionais e estados
@@ -114,7 +114,7 @@ O login, nome/e-mail Google e registros VIP usam Firebase. Dados de jogo continu
 ## Arquitetura e integrações
 
 - Aplicação estática: `index.html`, `style.css`, `frost-brand.css`, `auth.css`, `auth.js`, `firebase-config.js`, `script.js`, `manifest.json`, `sw.js` e assets locais.
-- `localStorage` guarda os dados de jogo; Firestore guarda diretório mínimo de contas e registros VIP; service worker guarda os arquivos da interface no cache do navegador.
+- Firestore guarda perfil e dados do jogador em `players/{uid}`; a biblioteca e o histórico usam subcoleções. `localStorage` mantém cache local separado por conta; service worker guarda os arquivos da interface no cache do navegador.
 - Nenhum provedor de pagamento ou analytics está configurado.
 
 ## Riscos e dependências
@@ -137,5 +137,5 @@ O login, nome/e-mail Google e registros VIP usam Firebase. Dados de jogo continu
 
 ## Responsáveis
 
-- **Créditos públicos:** Egoísta (patrocínio), Oliver Manoel (criador), Pegasus Websites (parceria).
+- **Créditos públicos:** Egoísta e Rick (patrocínios), Oliver Manoel (criador), Pegasus Websites (parceria).
 - **Responsável por conteúdo, aceite final e publicação:** ainda não identificado no material disponível.
