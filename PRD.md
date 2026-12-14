@@ -49,7 +49,7 @@ Não há meta numérica de conversão ou desempenho aprovada.
 - Perfil de jogo, aparelho, sensibilidades e histórico permanecem locais nesta versão.
 - Painel administrativo VIP com contas, status, plano, data de início, vencimento e contagens gerais.
 - Tema claro e escuro, com preferência guardada neste aparelho.
-- Página informativa “Planos previstos”, sem checkout ou ativação de benefícios.
+- Página de planos Mensal (R$ 35,00) e Anual (R$ 300,00), com contato por WhatsApp e sem checkout automático.
 - Identidade oficial fornecida: logo Frost Sensi, preto, azul elétrico e tons de gelo.
 - Créditos conforme solicitação: patrocínio Egoísta, criador Oliver Manoel e parceria Pegasus Websites.
 
@@ -70,7 +70,7 @@ O login, nome/e-mail Google e registros VIP usam Firebase. Dados de jogo continu
 - Comparar configurações
 - Meu perfil
 - Análise do aparelho
-- Planos previstos
+- Planos VIP
 - Guias e tutoriais
 - Central Frost
 - Configurações e backup
@@ -89,11 +89,11 @@ O login, nome/e-mail Google e registros VIP usam Firebase. Dados de jogo continu
 - Perfil, aparelho, avatar manual, configurações, avaliações e histórico ficam no navegador.
 - O Firestore guarda `userDirectory/{uid}` e `vipEntitlements/{uid}`. As regras separam acesso do jogador e do administrador.
 - Somente a conta administradora verificada pode consultar a lista de contas e gerenciar concessões VIP.
-- O administrador pode atribuir nome do plano, início e fim; fim vazio representa VIP sem vencimento.
+- O administrador seleciona plano mensal ou anual e data de início; vencimento é calculado automaticamente em um ou doze meses.
 - Login deverá usar somente o provedor Google.
 - Backup exporta e restaura um arquivo JSON manualmente no dispositivo.
 - O gerador respeita os limites definidos e apresenta os critérios usados.
-- A página de planos não pode sugerir que existe uma compra ativa.
+- Cada plano tem um link de WhatsApp com uma mensagem preenchida que indica a opção escolhida e o preço.
 - A interface deve permitir alternar entre tema claro e escuro e manter a escolha neste aparelho.
 - O menu e os fluxos principais precisam continuar utilizáveis por teclado e toque.
 
@@ -120,7 +120,7 @@ O login, nome/e-mail Google e registros VIP usam Firebase. Dados de jogo continu
 ## Riscos e dependências
 
 - Limpar o armazenamento do navegador ou perder o aparelho pode apagar registros sem backup.
-- O conteúdo exato de preço, benefícios, renovação e cancelamento dos planos ainda não foi definido.
+- Os benefícios, regras de renovação e cancelamento dos planos ainda precisam ser definidos.
 - Textos e vídeos do briefing que não estão presentes no protótipo precisam ser entregues pelo cliente.
 - Publicação e compatibilidade PWA precisam ser verificadas no endereço final e em celulares reais.
 
@@ -128,7 +128,7 @@ O login, nome/e-mail Google e registros VIP usam Firebase. Dados de jogo continu
 
 - [ ] Cliente aprova o logo, os créditos e a direção visual.
 - [ ] Cliente valida as regras de sensibilidade e os dispositivos usados para calibrá-las.
-- [ ] Cliente confirma manter ou remover “Planos previstos”; se mantida, fornece as condições comerciais.
+- [ ] Cliente define benefícios, renovação e cancelamento para informar às pessoas que pedirem detalhes pelo WhatsApp.
 - [ ] Fluxos de gerar, avaliar, salvar, editar, comparar, exportar, restaurar e apagar dados são validados.
 - [ ] Navegação, foco, contraste, zoom e leitura são verificados por teclado e leitor de tela.
 - [ ] Testes em Android e iPhone confirmam layout, instalação e abertura offline após cache.

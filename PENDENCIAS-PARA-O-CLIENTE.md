@@ -14,7 +14,8 @@
 
 - Identidade visual renovada em preto, azul elétrico e tons de gelo, com molduras nos logos do painel; o favicon usa o PNG original fornecido.
 - Navegação reorganizada por tarefa, com menu móvel acessível por toque e teclado.
-- Página de planos sem preços fictícios ou checkout; painel administrativo agora concede, edita e remove VIP manualmente.
+- Planos definidos: mensal por R$ 35,00 e anual por R$ 300,00. A chamada do WhatsApp já preenche uma mensagem para o plano escolhido.
+- Painel administrativo concede, edita e remove VIP; início é informado pelo administrador e vencimento é calculado conforme a duração.
 - Painel do jogador responsivo com perfil local, avatar, aparelho, gerador, biblioteca, histórico, comparação, planos e status VIP, guias e Central Frost individual.
 - Geração determinística com regras visíveis, explicação, teste e feedback.
 - Edição, renomeação, favoritos, exclusão e comparação de configurações.
@@ -32,7 +33,7 @@
 - [ ] Aprovar a aplicação do logo recebido e confirmar slogan, se houver, e outros arquivos oficiais da marca.
 - [ ] Aprovar a grafia e o local de exibição dos créditos: Egoísta, Oliver Manoel e Pegasus Websites; enviar logos, se houver.
 - [ ] Definir a escala oficial de sensibilidade do Free Fire, os valores iniciais e os aparelhos/jogadores que serão usados para calibrar as regras. Os números atuais são apenas uma hipótese transparente para teste.
-- [ ] Confirmar se a página “Planos previstos” deve permanecer como apresentação ou ser removida. Se for mantida, enviar preços, benefícios, duração, renovação e cancelamento. Sem conexão externa, o app não confirma compras, assinaturas ou licenças e não pode liberar benefícios pagos com segurança.
+- [ ] Definir os benefícios incluídos em cada plano e as regras de renovação/cancelamento para informar aos clientes pelo WhatsApp.
 - [ ] Confirmar o domínio GitHub Pages em **Authentication → Authorized domains** e testar login Google após publicar a atualização.
 - [ ] Criar banco Firestore e publicar as regras de `firestore.rules`; o painel VIP já está implementado no frontend.
 - [ ] Conferir a configuração pública do app Web em `firebase-config.js`.

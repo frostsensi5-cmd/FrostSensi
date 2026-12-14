@@ -10,7 +10,7 @@ Frontend estático para jogadores de Free Fire, preparado para GitHub Pages. O l
 ## Concluído
 
 - Identidade visual Frost Sensi em preto, azul elétrico e tons de gelo, com molduras nos logos e favicon baseado na arte fornecida.
-- Layout responsivo, navegação móvel, suporte PWA e cache da interface v13.
+- Layout responsivo, navegação móvel, suporte PWA e cache da interface v14.
 - Login Google por pop-up e apresentação do nome e foto Google; avatar enviado manualmente permanece no dispositivo.
 - Painel administrativo para conceder, editar e remover VIP, com lista de contas, status, plano, início, vencimento e métricas gerais.
 - O plano e o estado VIP também aparecem no perfil do jogador e na página de planos após consultar o Firestore.
@@ -31,7 +31,8 @@ Até Firestore e regras estarem ativos, o painel administrativo não consegue ca
 
 ## Limites atuais
 
-- A concessão VIP é manual. Não há checkout, confirmação de pagamento, renovação automática ou liberação de benefícios pagos.
+- Há dois planos no site: mensal por R$ 35,00 e anual por R$ 300,00. O botão de cada plano abre o WhatsApp com a mensagem correspondente; o pagamento e a ativação são tratados manualmente.
+- A duração escolhida calcula o vencimento no painel administrativo: um mês para Mensal e doze meses para Anual.
 - Dados de jogo não são sincronizados entre aparelhos; continuam em `localStorage` e podem ser exportados por backup JSON.
 - O painel consulta apenas `userDirectory` e `vipEntitlements`; não lê perfil de jogo, aparelho, sensibilidades ou histórico.
 - Sem Storage, fotos Google são carregadas pela URL do provedor; avatar enviado manualmente continua local.

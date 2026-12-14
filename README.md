@@ -25,7 +25,8 @@ Versão responsiva para jogadores de Free Fire. A tela exige login Google e bloq
 - Biblioteca local com edição, renomeação, favoritos, exclusão e comparação.
 - Histórico e feedback individuais no mesmo navegador.
 - Central Frost pessoal; o indicador mede cobertura de dados preenchidos, não chance de sucesso.
-- Administração VIP com nome, e-mail, plano, data de início, vencimento, status e métricas gerais. Concessões são manuais; o app não cobra nem confirma pagamentos.
+- Planos mensal (R$ 35,00) e anual (R$ 300,00), com botão de WhatsApp que prepara uma mensagem com o plano escolhido.
+- Administração VIP com nome, e-mail, plano, data de início, vencimento calculado, status e métricas gerais. O administrador registra manualmente a ativação depois de confirmar o pagamento.
 - O plano atribuído aparece também no perfil do jogador e na página de planos.
 - Temas claro e escuro, salvos no aparelho.
 - Backup JSON para exportar e restaurar dados no mesmo aparelho ou manualmente em outro.
@@ -42,7 +43,7 @@ GitHub Pages serve o código estático, enquanto Firebase fornece autenticação
 
 O bloqueio por login está na primeira tela e o fluxo Google usa pop-up. O painel VIP está implementado, mas depende da criação do Firestore e da publicação de `firestore.rules`. As contas entram na lista depois do primeiro login após a implantação.
 
-O painel registra concessões feitas manualmente. Para vender VIP ou confirmar pagamentos, será necessário conectar um fluxo de cobrança e validar a compra; essa função não está implementada.
+Os botões de planos apenas abrem uma conversa de WhatsApp com mensagem preenchida. O pagamento é combinado por lá; depois da confirmação, o administrador concede o VIP no painel. Não há checkout nem confirmação automática de pagamento.
 
 ## Regra inicial do gerador
 

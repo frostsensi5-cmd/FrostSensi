@@ -21,11 +21,11 @@ Os valores da configuração Web identificam o app público. Não compartilhe ne
 
 ## Acesso ao painel VIP
 
-O menu **Administração VIP** aparece para a conta verificada `frostsensi5@gmail.com`. O painel permite conceder, editar e remover VIP e lista nome, e-mail, status, plano, data de início e vencimento. Uma data final vazia significa sem vencimento. A conta escolhida precisa ter entrado ao menos uma vez depois da instalação deste diretório.
+O menu **Administração VIP** aparece para a conta verificada `frostsensi5@gmail.com`. O painel permite conceder, editar e remover VIP e lista nome, e-mail, status, plano, data de início e vencimento. Os únicos planos são mensal (R$ 35,00) e anual (R$ 300,00); o vencimento é calculado pela duração a partir da data de início. A conta escolhida precisa ter entrado ao menos uma vez depois da instalação deste diretório.
 
 As regras do Firestore repetem a autorização no servidor: somente o administrador verificado pode listar contas, listar VIPs e alterar/remover concessões. Cada jogador só pode ler seu próprio registro VIP; não pode alterar a própria concessão. Os dados de jogo não são acessíveis por esse painel.
 
-Esse escopo usa Firestore e não precisa de Storage nem Cloud Functions. Ele não valida pagamentos e não faz cobrança; conceder VIP pelo painel é uma ação manual do administrador.
+Esse escopo usa Firestore e não precisa de Storage nem Cloud Functions. A página de planos abre uma conversa de WhatsApp com o plano e o preço já preenchidos. Não há cobrança automática: após combinar e confirmar o pagamento, o administrador registra o VIP no painel.
 
 ## Publicar as regras
 

@@ -2,10 +2,15 @@
   'use strict';
 
   const STORAGE_KEY = 'frostSensi.player.v1';
+  const VIP_PLANS = {
+    mensal: { label: 'Mensal', price: 35, months: 1 },
+    anual: { label: 'Anual', price: 300, months: 12 }
+  };
+  const VIP_WHATSAPP = '554498427348';
   const pageNames = {
     inicio: 'VISÃO GERAL', perfil: 'MEU PERFIL', aparelho: 'ANÁLISE DO APARELHO',
     gerador: 'GERADOR INTELIGENTE', sensibilidades: 'MINHAS SENSIBILIDADES',
-    historico: 'HISTÓRICO', comparar: 'COMPARAR CONFIGURAÇÕES', vip: 'PLANOS PREVISTOS',
+    historico: 'HISTÓRICO', comparar: 'COMPARAR CONFIGURAÇÕES', vip: 'PLANOS VIP',
     tutoriais: 'GUIAS E TUTORIAIS', central: 'CENTRAL FROST', configuracoes: 'CONFIGURAÇÕES', admin: 'ADMINISTRAÇÃO VIP'
   };
   const blankState = () => ({
@@ -99,6 +104,15 @@
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '—';
     return new Intl.DateTimeFormat('pt-BR', withTime ? { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+  }
+  function vipPlanName(plan) { return VIP_PLANS[plan]?.label || String(plan || 'VIP'); }
+  function vipPlanPrice(plan) {
+    const price = VIP_PLANS[plan]?.price;
+    return typeof price === 'number' ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(price) : '';
+  }
+  function vipWhatsAppUrl(plan) {
+    const message = `Olá! Tenho interesse no plano VIP ${vipPlanName(plan)} do Frost Sensi (${vipPlanPrice(plan)}). Pode me passar os dados para pagamento?`;
+    return `https://wa.me/${VIP_WHATSAPP}?text=${encodeURIComponent(message)}`;
   }
   function pageHeader(kicker, title, desc, actions = '') {
     return `<div class="page-heading"><div><h1 tabindex="-1">${title}</h1><p>${desc}</p></div>${actions ? `<div class="heading-actions">${actions}</div>` : ''}</div>`;
@@ -205,7 +219,7 @@
     const p = state.profile;
     const vip = googleProfile.vip;
     const planStatus = vipState(vip);
-    const planLabel = vip ? `${vip.plan || 'VIP'} · ${planStatus.label}` : 'Gratuito';
+    const planLabel = vip ? `${vipPlanName(vip.plan)} · ${planStatus.label}` : 'Gratuito';
     const planClass = vip && planStatus.label === 'Ativa' ? 'pill-green' : vip ? 'pill' : '';
     return `${pageHeader('conta pessoal', 'Meu perfil', 'Mantenha suas informações e preferências pessoais atualizadas.')}
       <div class="card profile-hero">${avatarMarkup('large')}<div class="profile-hero-copy"><h2>${esc(p.name || googleProfile.displayName || 'Seu nome de jogador')}</h2><p>${esc(p.nickname ? `@${p.nickname}` : 'Defina um apelido para personalizar seu painel')} · Conta criada ${formatDate(p.createdAt)}</p><div class="account-id">ID local · ${esc(p.id.slice(0, 12).toUpperCase())}</div></div><div class="profile-badges"><span class="pill pill-muted">JOGADOR</span><span class="pill ${planClass}">${esc(planLabel)}</span></div></div>
@@ -366,11 +380,12 @@
 
   function renderVip() {
     const vip = googleProfile.vip;
-    const currentPlan = vip ? `<section class="card" style="padding:17px;margin-bottom:14px"><div class="card-head"><div><h2>Seu plano atual</h2><p>Registro associado à sua conta Google</p></div><span class="pill ${vipState(vip).className}">${vipState(vip).label}</span></div><div class="device-readout"><div class="readout"><small>PLANO</small><strong>${esc(vip.plan || 'VIP')}</strong></div><div class="readout"><small>INÍCIO</small><strong>${displayDate(vip.startDate)}</strong></div><div class="readout"><small>VENCIMENTO</small><strong>${displayDate(vip.endDate, true)}</strong></div></div></section>` : '';
-    return `${pageHeader('informações sobre planos', 'Planos previstos', 'Preços, benefícios e regras de assinatura ainda estão sendo definidos.')}
+    const currentPlan = vip ? `<section class="card" style="padding:17px;margin-bottom:14px"><div class="card-head"><div><h2>Seu plano atual</h2><p>Registro associado à sua conta Google</p></div><span class="pill ${vipState(vip).className}">${vipState(vip).label}</span></div><div class="device-readout"><div class="readout"><small>PLANO</small><strong>${esc(vipPlanName(vip.plan))} · ${esc(vipPlanPrice(vip.plan))}</strong></div><div class="readout"><small>INÍCIO</small><strong>${displayDate(vip.startDate)}</strong></div><div class="readout"><small>VENCIMENTO</small><strong>${displayDate(vip.endDate)}</strong></div></div></section>` : '';
+    const planCards = Object.entries(VIP_PLANS).map(([key, plan]) => `<article class="card vip-offer-card"><div class="vip-offer-top"><span class="pill">PLANO ${esc(plan.label.toUpperCase())}</span><span class="vip-offer-duration">${plan.months === 1 ? '1 mês' : '12 meses'}</span></div><div class="vip-offer-price">${esc(vipPlanPrice(key))}<small> / ${plan.months === 1 ? 'mês' : 'ano'}</small></div><p>Período ${plan.months === 1 ? 'mensal' : 'anual'} para sua conta Frost Sensi.</p><a class="btn btn-primary vip-whatsapp-button" href="${vipWhatsAppUrl(key)}" target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a></article>`).join('');
+    return `${pageHeader('planos VIP', 'Escolha seu plano', 'Selecione um período e fale conosco pelo WhatsApp para combinar o pagamento.')}
       ${currentPlan}
-      <section class="vip-preview card"><div class="vip-preview-heading"><span class="pill pill-muted">EM PLANEJAMENTO</span><h2>Área VIP</h2><p>Foram citados os formatos mensal, anual e vitalício.</p></div><div class="vip-format-list" aria-label="Formatos citados no planejamento"><span>Mensal</span><span>Anual</span><span>Vitalício</span></div><div class="vip-details"><h3>O que falta definir</h3><ul><li>Preço e duração de cada formato</li><li>Benefícios incluídos em cada plano</li><li>Regras de renovação e cancelamento</li></ul></div></section>
-      <div class="notice-box warn vip-local-note"><span class="n-icon" aria-hidden="true">i</span><div><strong>O registro VIP é manual.</strong> Seu plano fica associado à conta Google no Firebase. Os dados de jogo continuam neste aparelho; não há cobrança ou validação automática de compra.</div></div>`;
+      <div class="vip-offers-grid">${planCards}</div>
+      <div class="notice-box warn vip-local-note"><span class="n-icon" aria-hidden="true">i</span><div><strong>A ativação é confirmada manualmente.</strong> O botão abre uma conversa com o plano escolhido e o valor preenchidos. Depois do pagamento, o administrador registra o VIP no painel.</div></div>`;
   }
 
   function renderTutorials() {
@@ -409,13 +424,26 @@
     if (!vip) return { label: 'Sem VIP', className: 'pill-muted' };
     const today = localDateValue();
     if (vip.startDate > today) return { label: 'Agendada', className: 'pill' };
-    if (!vip.endDate || vip.endDate >= today) return { label: 'Ativa', className: 'pill-green' };
+    if (vip.endDate && vip.endDate >= today) return { label: 'Ativa', className: 'pill-green' };
     return { label: 'Expirada', className: 'pill-muted' };
   }
-  function displayDate(value, lifetime = false) {
-    if (!value) return lifetime ? 'Vitalício' : '—';
+  function displayDate(value) {
+    if (!value) return '—';
     const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})$/);
     return match ? `${match[3]}/${match[2]}/${match[1]}` : String(value);
+  }
+  function calculateVipEndDate(plan, startDate) {
+    const months = VIP_PLANS[plan]?.months;
+    const match = String(startDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!months || !match) return '';
+    const year = Number(match[1]);
+    const monthIndex = Number(match[2]) - 1;
+    const day = Number(match[3]);
+    const totalMonths = year * 12 + monthIndex + months;
+    const targetYear = Math.floor(totalMonths / 12);
+    const targetMonth = totalMonths % 12;
+    const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+    return localDateValue(new Date(targetYear, targetMonth, Math.min(day, lastDay)));
   }
   function adminRows() {
     const vipsByUid = new Map(adminVips.map(vip => [vip.uid, vip]));
@@ -432,13 +460,13 @@
     const endLimit = new Date(); endLimit.setDate(endLimit.getDate() + 7);
     const limitValue = localDateValue(endLimit);
     const expiring = active.filter(row => row.vip?.endDate && row.vip.endDate <= limitValue).length;
-    el.innerHTML = `<article class="card stat-card"><div class="stat-label">Contas registradas</div><div class="stat-value">${adminUsers.length}</div><div class="stat-foot">já entraram no Frost Sensi</div></article><article class="card stat-card"><div class="stat-label">VIPs ativos</div><div class="stat-value">${active.length}</div><div class="stat-foot">inclui planos vitalícios</div></article><article class="card stat-card"><div class="stat-label">Vencem em até 7 dias</div><div class="stat-value">${expiring}</div><div class="stat-foot">renovação precisa ser manual</div></article>`;
+    el.innerHTML = `<article class="card stat-card"><div class="stat-label">Contas registradas</div><div class="stat-value">${adminUsers.length}</div><div class="stat-foot">já entraram no Frost Sensi</div></article><article class="card stat-card"><div class="stat-label">VIPs ativos</div><div class="stat-value">${active.length}</div><div class="stat-foot">planos mensal e anual</div></article><article class="card stat-card"><div class="stat-label">Vencem em até 7 dias</div><div class="stat-value">${expiring}</div><div class="stat-foot">renovação precisa ser manual</div></article>`;
   }
   function renderAdminRows() {
     const body = document.getElementById('vipTableBody');
     if (!body) return;
     const query = String(document.getElementById('vipSearch')?.value || '').trim().toLocaleLowerCase('pt-BR');
-    const rows = adminRows().filter(row => `${row.displayName || ''} ${row.email || ''} ${row.vip?.plan || ''}`.toLocaleLowerCase('pt-BR').includes(query));
+    const rows = adminRows().filter(row => `${row.displayName || ''} ${row.email || ''} ${vipPlanName(row.vip?.plan)}`.toLocaleLowerCase('pt-BR').includes(query));
     if (!rows.length) {
       body.innerHTML = `<tr><td colspan="7"><div class="admin-empty">${adminUsers.length ? 'Nenhum resultado para essa busca.' : 'Ainda não há contas registradas. Os jogadores aparecem depois de entrar com Google.'}</div></td></tr>`;
       return;
@@ -446,14 +474,14 @@
     body.innerHTML = rows.map(row => {
       const vip = row.vip;
       const status = vipState(vip);
-      return `<tr><td><strong>${esc(row.displayName || 'Jogador')}</strong></td><td>${esc(row.email || '—')}</td><td><span class="pill ${status.className}">${status.label}</span></td><td>${esc(vip?.plan || '—')}</td><td>${displayDate(vip?.startDate)}</td><td>${displayDate(vip?.endDate, Boolean(vip))}</td><td class="admin-row-actions"><button class="btn btn-quiet" type="button" data-action="edit-vip" data-id="${esc(row.uid)}">${vip ? 'Editar' : 'Adicionar VIP'}</button>${vip ? `<button class="btn btn-danger" type="button" data-action="remove-vip" data-id="${esc(row.uid)}">Remover</button>` : ''}</td></tr>`;
+      return `<tr><td><strong>${esc(row.displayName || 'Jogador')}</strong></td><td>${esc(row.email || '—')}</td><td><span class="pill ${status.className}">${status.label}</span></td><td>${esc(vip ? `${vipPlanName(vip.plan)} · ${vipPlanPrice(vip.plan)}` : '—')}</td><td>${displayDate(vip?.startDate)}</td><td>${displayDate(vip?.endDate)}</td><td class="admin-row-actions"><button class="btn btn-quiet" type="button" data-action="edit-vip" data-id="${esc(row.uid)}">${vip ? 'Editar' : 'Adicionar VIP'}</button>${vip ? `<button class="btn btn-danger" type="button" data-action="remove-vip" data-id="${esc(row.uid)}">Remover</button>` : ''}</td></tr>`;
     }).join('');
   }
   function renderAdmin() {
     const today = localDateValue();
-    return `${pageHeader('ACESSO RESTRITO', 'Administração VIP', 'Gerencie planos, datas de início e vencimento. Somente a conta administradora pode alterar esses registros.')}
+    return `${pageHeader('ACESSO RESTRITO', 'Administração VIP', 'Escolha o plano mensal ou anual; o vencimento é calculado automaticamente pela data de início.')}
       <div class="stat-grid admin-stats" id="adminStats"><article class="card stat-card"><div class="stat-label">Contas registradas</div><div class="stat-value">—</div><div class="stat-foot">carregando</div></article><article class="card stat-card"><div class="stat-label">VIPs ativos</div><div class="stat-value">—</div><div class="stat-foot">carregando</div></article><article class="card stat-card"><div class="stat-label">Vencem em até 7 dias</div><div class="stat-value">—</div><div class="stat-foot">carregando</div></article></div>
-      <section class="card admin-vip-form"><div class="card-head"><div><h2>Conceder ou ajustar VIP</h2><p>Escolha uma conta já cadastrada, informe o plano e defina as datas.</p></div><span class="pill">ADMIN</span></div><form id="vipForm"><div class="form-grid admin-form-grid"><div class="field"><label for="vipUser">Jogador</label><select id="vipUser" name="uid" required><option value="">Carregando contas…</option></select></div><div class="field"><label for="vipPlan">Plano</label><input id="vipPlan" name="plan" maxlength="60" required placeholder="Ex.: VIP mensal"></div><div class="field"><label for="vipStartDate">Início</label><input id="vipStartDate" name="startDate" type="date" required value="${today}"></div><div class="field"><label for="vipEndDate">Vencimento</label><input id="vipEndDate" name="endDate" type="date"><span class="field-hint">Deixe em branco para um VIP sem vencimento.</span></div></div><div class="admin-form-actions"><button class="btn btn-primary" type="submit">Salvar VIP</button><button class="btn" type="button" data-action="clear-vip-form">Limpar formulário</button></div></form><p class="micro" id="adminDataStatus" role="status" aria-live="polite">Carregando contas e planos do Firestore…</p></section>
+      <section class="card admin-vip-form"><div class="card-head"><div><h2>Conceder ou ajustar VIP</h2><p>Escolha uma conta, selecione o plano e defina o início. O vencimento será preenchido sozinho.</p></div><span class="pill">ADMIN</span></div><form id="vipForm"><div class="form-grid admin-form-grid"><div class="field"><label for="vipUser">Jogador</label><select id="vipUser" name="uid" required><option value="">Carregando contas…</option></select></div><div class="field"><label for="vipPlan">Plano</label><select id="vipPlan" name="plan" required><option value="">Selecione um plano</option><option value="mensal">Mensal · R$ 35,00</option><option value="anual">Anual · R$ 300,00</option></select></div><div class="field"><label for="vipStartDate">Início</label><input id="vipStartDate" name="startDate" type="date" required value="${today}"></div><div class="field"><label for="vipEndDate">Vencimento calculado</label><input id="vipEndDate" name="endDate" type="date" readonly><span class="field-hint">Calculado conforme o plano selecionado.</span></div></div><div class="admin-form-actions"><button class="btn btn-primary" type="submit">Salvar VIP</button><button class="btn" type="button" data-action="clear-vip-form">Limpar formulário</button></div></form><p class="micro" id="adminDataStatus" role="status" aria-live="polite">Carregando contas e planos do Firestore…</p></section>
       <section class="card admin-vip-list"><div class="card-head"><div><h2>Contas e planos VIP</h2><p>Inclui VIP ativo, agendado, vencido e contas sem VIP.</p></div><button class="btn btn-quiet" type="button" data-action="refresh-admin">Atualizar lista ${icon('arrow')}</button></div><div class="field admin-search"><label for="vipSearch">Buscar por nome, e-mail ou plano</label><input id="vipSearch" type="search" placeholder="Digite para filtrar"></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Jogador</th><th>E-mail</th><th>Status</th><th>Plano</th><th>Começou</th><th>Vence</th><th>Ações</th></tr></thead><tbody id="vipTableBody"><tr><td colspan="7"><div class="admin-empty">Carregando…</div></td></tr></tbody></table></div></section>`;
   }
   async function loadAdminPanel() {
@@ -489,9 +517,8 @@
     const uid = String(data.get('uid') || '');
     const plan = String(data.get('plan') || '').trim();
     const startDate = String(data.get('startDate') || '');
-    const endDate = String(data.get('endDate') || '');
-    if (!uid || !plan || !startDate) { toast('Preencha jogador, plano e data de início.', true); return; }
-    if (endDate && endDate < startDate) { toast('A data de vencimento precisa ser igual ou posterior ao início.', true); return; }
+    const endDate = calculateVipEndDate(plan, startDate);
+    if (!uid || !VIP_PLANS[plan] || !startDate || !endDate) { toast('Preencha jogador, plano e data de início.', true); return; }
     try {
       await window.FrostSensiFirebase.setVip(uid, { plan, startDate, endDate });
       await loadAdminPanel();
@@ -509,9 +536,15 @@
     if (select) select.value = uid;
     document.getElementById('vipPlan').value = vip?.plan || '';
     document.getElementById('vipStartDate').value = vip?.startDate || localDateValue();
-    document.getElementById('vipEndDate').value = vip?.endDate || '';
+    updateVipExpiryPreview();
     document.getElementById('vipForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     document.getElementById('vipPlan')?.focus({ preventScroll: true });
+  }
+  function updateVipExpiryPreview() {
+    const plan = document.getElementById('vipPlan')?.value || '';
+    const startDate = document.getElementById('vipStartDate')?.value || '';
+    const endDate = document.getElementById('vipEndDate');
+    if (endDate) endDate.value = calculateVipEndDate(plan, startDate);
   }
   async function removeVip(uid) {
     if (!adminAllowed || !window.FrostSensiFirebase?.isAdmin) { toast('Acesso restrito ao administrador.', true); return; }
@@ -640,7 +673,7 @@
     else if (kind === 'refresh-admin') loadAdminPanel();
     else if (kind === 'edit-vip') editVip(id);
     else if (kind === 'remove-vip') removeVip(id);
-    else if (kind === 'clear-vip-form') { const form = document.getElementById('vipForm'); form?.reset(); if (document.getElementById('vipStartDate')) document.getElementById('vipStartDate').value = localDateValue(); }
+    else if (kind === 'clear-vip-form') { const form = document.getElementById('vipForm'); form?.reset(); if (document.getElementById('vipStartDate')) document.getElementById('vipStartDate').value = localDateValue(); updateVipExpiryPreview(); }
     else if (kind === 'reset') resetData();
   });
 
@@ -662,6 +695,7 @@
 
   document.addEventListener('change', event => {
     if (event.target.id === 'compareA' || event.target.id === 'compareB') updateCompare();
+    if (event.target.id === 'vipPlan' || event.target.id === 'vipStartDate') updateVipExpiryPreview();
     if (event.target.id === 'avatarFile') {
       const file = event.target.files?.[0]; if (!file) return;
       if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { toast('Escolha uma imagem PNG, JPG ou WebP.', true); event.target.value=''; return; }
