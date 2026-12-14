@@ -17,6 +17,7 @@
   const blankState = () => ({
     profile: { id: makeId(), name: '', nickname: '', style: 'equilibrado', avatar: '', createdAt: new Date().toISOString(), preferences: '' },
     device: { brand: '', model: '', ram: '', processor: '', dpi: '', refresh: '', os: '' },
+    monthlyUsage: { period: localDateValue().slice(0, 7), generations: 0 },
     configs: [], history: [], settings: { compact: false, theme: 'dark' }, currentResult: null
   });
   let activeAccountUid = null;
@@ -41,10 +42,19 @@
   function normalizeState(saved) {
     const base = blankState();
     if (!saved || typeof saved !== 'object') return base;
+    const currentPeriod = localDateValue().slice(0, 7);
+    const savedUsage = saved.monthlyUsage;
+    const currentMonthHistoryCount = (Array.isArray(saved.history) ? saved.history : []).filter(item => {
+      const date = new Date(item?.createdAt || '');
+      return !Number.isNaN(date.getTime()) && localDateValue(date).slice(0, 7) === currentPeriod;
+    }).length;
     return {
       ...base, ...saved,
       profile: { ...base.profile, ...(saved.profile || {}) },
       device: { ...base.device, ...(saved.device || {}) },
+      monthlyUsage: savedUsage?.period === currentPeriod
+        ? { period: currentPeriod, generations: Math.max(0, Math.floor(Number(savedUsage.generations) || 0)) }
+        : { period: currentPeriod, generations: currentMonthHistoryCount },
       configs: Array.isArray(saved.configs) ? saved.configs : [],
       history: Array.isArray(saved.history) ? saved.history : [],
       settings: { ...base.settings, ...(saved.settings || {}) }
@@ -470,13 +480,16 @@
   function renderGenerator() {
     const p = state.profile, d = state.device;
     const result = state.currentResult;
+    const quota = monthlyGenerationQuota();
     const symptoms = result?.symptoms || [];
     const current = result?.current || {};
     const values = result?.values || {};
     const checklist = symptomOptions.map(([key, label]) => `<label class="check-option"><input type="checkbox" name="symptoms" value="${key}" ${symptoms.includes(key) ? 'checked' : ''}><span>${label}</span></label>`).join('');
     const currentInputs = [['currentGeneral','Geral',current.general],['currentRed','Ponto vermelho',current.red],['current2x','Mira 2x',current.scope2],['current4x','Mira 4x',current.scope4],['currentAwm','AWM',current.awm],['currentLook','Olhadinha',current.look],['currentFire','Botão de disparo (%)',current.fire]];
     const resultContent = result ? renderResult(result) : `<div class="result-placeholder"><div class="empty-icon">${icon('target')}</div><strong>Nenhuma recomendação ainda</strong><p>Informe estilo e diagnóstico. O resultado mostra a regra aplicada e os dados usados.</p></div>`;
+    const quotaNotice = `<div class="card generator-quota"><span class="quota-icon">${icon(quota.isVip ? 'crown' : 'target')}</span><div><strong>${quota.used}/${quota.limit} recomendações usadas · ${quota.remaining} restantes neste mês</strong><small>${quota.isVip ? 'Plano VIP ativo · cota de 25 por mês' : 'Plano grátis · cota de 5 por mês'}</small></div>${quota.isVip ? '<span class="pill pill-green">VIP</span>' : '<button class="btn btn-quiet" data-go="vip">Ver VIP</button>'}</div>`;
     return `${pageHeader('ajuste pessoal', 'Gerador de sensibilidade', 'Conte como sua mira está se comportando. A sugestão mostra a regra usada; você escolhe o que vale testar.', `<span class="pill">AJUSTE INICIAL</span>`)}
+      ${quotaNotice}
       <div class="generator-layout"><section class="card generator-form"><div class="card-head"><div><h2>Contexto do jogador</h2><p>Os campos de sensibilidade atual são opcionais</p></div><span class="card-kicker">ETAPA 01 / 02</span></div><form id="generatorForm">
         <div class="form-grid"><div class="field"><label for="genStyle">Estilo de jogo</label><select id="genStyle" name="style"><option value="equilibrado" ${(p.style || 'equilibrado') === 'equilibrado' ? 'selected' : ''}>Equilibrado</option><option value="rush" ${p.style === 'rush' ? 'selected' : ''}>Agressivo / rush</option><option value="precisao" ${p.style === 'precisao' ? 'selected' : ''}>Precisão / controle</option></select></div><div class="field"><label for="genDpi">DPI manual <span class="optional">(opcional)</span></label><input id="genDpi" name="dpi" type="number" min="100" max="1000" placeholder="${d.dpi ? `Salvo: ${esc(d.dpi)}` : 'Ex.: 420'}" value="${esc(d.dpi)}"></div><div class="field"><label for="correctionStrength">Força da correção</label><select id="correctionStrength" name="correctionStrength"><option value="suave" ${(result?.correctionStrength || 'padrao') === 'suave' ? 'selected' : ''}>Suave · 60%</option><option value="padrao" ${(result?.correctionStrength || 'padrao') === 'padrao' ? 'selected' : ''}>Padrão · 100%</option><option value="forte" ${(result?.correctionStrength || 'padrao') === 'forte' ? 'selected' : ''}>Forte · 140%</option></select><span class="field-hint">Controla quanto os sintomas alteram os valores.</span></div><div class="field"><label for="firePreset">Perfil do botão de disparo</label><select id="firePreset" name="firePreset"><option value="manter" ${(result?.firePreset || 'equilibrado') === 'manter' ? 'selected' : ''}>Manter valor atual</option><option value="controle" ${(result?.firePreset || 'equilibrado') === 'controle' ? 'selected' : ''}>Controle · 44%</option><option value="equilibrado" ${(result?.firePreset || 'equilibrado') === 'equilibrado' ? 'selected' : ''}>Equilibrado · 48%</option><option value="arrasto" ${(result?.firePreset || 'equilibrado') === 'arrasto' ? 'selected' : ''}>Arrasto · 52%</option></select></div><div class="field full"><label for="genDevice">Aparelho</label><input id="genDevice" name="deviceName" maxlength="80" value="${esc(niceDevice() === 'Aparelho não informado' ? '' : niceDevice())}" placeholder="Modelo salvo em Análise do aparelho"></div>
           <div class="symptom-label">Como a mira está se comportando?</div><div class="check-list">${checklist}</div>
@@ -598,7 +611,7 @@
   function renderVip() {
     const vip = googleProfile.vip;
     const currentPlan = vip ? `<section class="card" style="padding:17px;margin-bottom:14px"><div class="card-head"><div><h2>Seu plano atual</h2><p>Registro associado à sua conta Google</p></div><span class="pill ${vipState(vip).className}">${vipState(vip).label}</span></div><div class="device-readout"><div class="readout"><small>PLANO</small><strong>${esc(vipPlanName(vip.plan))} · ${esc(vipPlanPrice(vip.plan))}</strong></div><div class="readout"><small>INÍCIO</small><strong>${displayDate(vip.startDate)}</strong></div><div class="readout"><small>VENCIMENTO</small><strong>${displayDate(vip.endDate)}</strong></div></div></section>` : '';
-    const planCards = Object.entries(VIP_PLANS).map(([key, plan]) => `<article class="card vip-offer-card"><div class="vip-offer-top"><span class="pill">PLANO ${esc(plan.label.toUpperCase())}</span><span class="vip-offer-duration">${plan.months === 1 ? '1 mês' : '12 meses'}</span></div><div class="vip-offer-price">${esc(vipPlanPrice(key))}<small> / ${plan.months === 1 ? 'mês' : 'ano'}</small></div><p>Período ${plan.months === 1 ? 'mensal' : 'anual'} para sua conta Frost Sensi.</p><a class="btn btn-primary vip-whatsapp-button" href="${vipWhatsAppUrl(key)}" target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a></article>`).join('');
+    const planCards = Object.entries(VIP_PLANS).map(([key, plan]) => `<article class="card vip-offer-card"><div class="vip-offer-top"><span class="pill">PLANO ${esc(plan.label.toUpperCase())}</span><span class="vip-offer-duration">${plan.months === 1 ? '1 mês' : '12 meses'}</span></div><div class="vip-offer-price">${esc(vipPlanPrice(key))}<small> / ${plan.months === 1 ? 'mês' : 'ano'}</small></div><p>Período ${plan.months === 1 ? 'mensal' : 'anual'} com até 25 recomendações geradas por mês enquanto o VIP estiver ativo.</p><a class="btn btn-primary vip-whatsapp-button" href="${vipWhatsAppUrl(key)}" target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a></article>`).join('');
     return `${pageHeader('planos VIP', 'Escolha seu plano', 'Selecione um período e fale conosco pelo WhatsApp para combinar o pagamento.')}
       ${currentPlan}
       <div class="vip-offers-grid">${planCards}</div>
@@ -643,6 +656,12 @@
     if (vip.startDate > today) return { label: 'Agendada', className: 'pill' };
     if (vip.endDate && vip.endDate >= today) return { label: 'Ativa', className: 'pill-green' };
     return { label: 'Expirada', className: 'pill-muted' };
+  }
+  function monthlyGenerationQuota() {
+    const period = localDateValue().slice(0, 7);
+    const isVip = Boolean(googleProfile.vip && vipState(googleProfile.vip).label === 'Ativa');
+    const usage = state.monthlyUsage?.period === period ? Math.max(0, Number(state.monthlyUsage.generations) || 0) : 0;
+    return { period, used: usage, limit: isVip ? 25 : 5, isVip, remaining: Math.max(0, (isVip ? 25 : 5) - usage) };
   }
   function displayDate(value) {
     if (!value) return '—';
@@ -835,6 +854,12 @@
       toast('“Está funcionando bem” não combina com outro sintoma. Revise sua seleção.', true); return;
     }
     if (selectedSymptoms.includes('boa')) form.querySelectorAll('input[name="symptoms"]').forEach(input => { if (input.value !== 'boa') input.checked = false; });
+    const quota = monthlyGenerationQuota();
+    if (quota.used >= quota.limit) {
+      toast(quota.isVip ? 'Você usou as 25 recomendações VIP deste mês. O limite renova no próximo mês.' : 'Você usou as 5 recomendações grátis deste mês. O limite renova no próximo mês; veja os planos VIP para ter 25.', true);
+      return;
+    }
+    state.monthlyUsage = { period: quota.period, generations: quota.used + 1 };
     const result = calcRecommendation(form);
     state.currentResult = result;
     state.history.unshift(JSON.parse(JSON.stringify(result)));
@@ -942,6 +967,7 @@
         const data = payload?.data;
         if (payload.app !== 'Frost Sensi' || !data || !data.profile || !Array.isArray(data.configs) || !Array.isArray(data.history)) throw new Error('Formato inválido');
         const defaults = blankState();
+        const currentMonthlyUsage = state.monthlyUsage || defaults.monthlyUsage;
         const profile = { ...defaults.profile, ...data.profile };
         if (!['equilibrado', 'rush', 'precisao'].includes(profile.style)) profile.style = 'equilibrado';
         if (typeof profile.avatar !== 'string' || profile.avatar.length > 1400000 || (profile.avatar && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(profile.avatar))) profile.avatar = '';
@@ -956,6 +982,7 @@
           ...defaults, ...data,
           profile: { ...profile, id: typeof profile.id === 'string' ? profile.id : defaults.profile.id },
           device: { ...defaults.device, ...(data.device || {}) },
+          monthlyUsage: currentMonthlyUsage,
           configs: importedConfigs,
           history: importedHistory,
           settings: { ...defaults.settings, ...(data.settings || {}) },
@@ -972,7 +999,8 @@
   }
   function resetData() {
     if (!window.confirm('Apagar perfil, aparelho, configurações e histórico desta conta? Esta ação não pode ser desfeita.')) return;
-    recordClearAll(); state = blankState(); compareIds = []; applyTheme(); persist(); go('inicio'); toast('Dados desta conta apagados.');
+    const monthlyUsage = state.monthlyUsage;
+    recordClearAll(); state = blankState(); state.monthlyUsage = monthlyUsage; compareIds = []; applyTheme(); persist(); go('inicio'); toast('Dados desta conta apagados.');
   }
 
   menuToggle.addEventListener('click', () => {

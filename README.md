@@ -22,6 +22,7 @@ Versão responsiva para jogadores de Free Fire. A tela exige login Google e bloq
 - Painel individual do jogador, perfil sincronizado, avatar comprimido, análise do aparelho e guias.
 - Leitura limitada ao que o navegador reporta: sistema operacional, resolução reportada e proporção de pixels. Marca, modelo, RAM, processador, DPI e taxa de atualização são manuais.
 - Gerador determinístico que explica cada regra, usa valores limitados a 0–200 e não declara uso de IA. RAM não decide a sensibilidade sozinha.
+- Cota mensal de geração: 5 recomendações no plano grátis e 25 com VIP ativo; o contador pertence à conta e não é apagado ao limpar o histórico.
 - Biblioteca sincronizada com edição, renomeação, favoritos, exclusão e comparação.
 - Histórico e feedback individuais, separados por conta no Firestore.
 - Central Frost pessoal; o indicador mede cobertura de dados preenchidos, não chance de sucesso.
@@ -35,7 +36,7 @@ Versão responsiva para jogadores de Free Fire. A tela exige login Google e bloq
 
 ## Armazenamento atual e destino solicitado
 
-`players/{uid}` guarda perfil, aparelho, preferências, tema e recomendação atual. Configurações e histórico ficam nas subcoleções `players/{uid}/configs` e `players/{uid}/history`. `userDirectory` e `vipEntitlements` armazenam os dados mínimos de conta e as concessões VIP. O navegador mantém uma cópia local por usuário para uso no mesmo aparelho e sincroniza as alterações quando o Firestore está disponível. Avatares manuais são comprimidos antes de gravar; a foto Google é exibida pela URL do provedor. Não é necessário Firebase Storage. As regras em `firestore.rules` precisam ser publicadas no projeto. Veja [FIREBASE_SETUP.md](./FIREBASE_SETUP.md).
+`players/{uid}` guarda perfil, aparelho, preferências, tema, contador mensal e recomendação atual. Configurações e histórico ficam nas subcoleções `players/{uid}/configs` e `players/{uid}/history`. `userDirectory` e `vipEntitlements` armazenam os dados mínimos de conta e as concessões VIP. O navegador mantém uma cópia local por usuário para uso no mesmo aparelho e sincroniza as alterações quando o Firestore está disponível. Avatares manuais são comprimidos antes de gravar; a foto Google é exibida pela URL do provedor. Não é necessário Firebase Storage. As regras em `firestore.rules` precisam ser publicadas no projeto. Veja [FIREBASE_SETUP.md](./FIREBASE_SETUP.md).
 
 GitHub Pages serve o código estático, enquanto Firebase fornece autenticação e Firestore. O painel VIP e o espaço individual usam Firestore; não dependem de Storage ou Cloud Functions. As regras no Firebase são essenciais: esconder um botão na interface não protege os dados.
 

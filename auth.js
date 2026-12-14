@@ -95,20 +95,23 @@ if (!isFirebaseConfigured) {
         const root = rootSnapshot.exists() ? rootSnapshot.data() : {};
         const configs = configsSnapshot.docs.map(item => ({ ...item.data(), id: item.data().id || item.id }));
         const history = historySnapshot.docs.map(item => ({ ...item.data(), id: item.data().id || item.id }));
-        cachedRoot = { uid: user.uid, schemaVersion: 1, profile: root.profile || {}, device: root.device || {}, settings: root.settings || {}, currentResult: root.currentResult || null };
+        cachedRoot = { uid: user.uid, schemaVersion: 1, profile: root.profile || {}, device: root.device || {}, settings: root.settings || {}, currentResult: root.currentResult || null, monthlyUsage: root.monthlyUsage || null };
         cachedConfigs = new Map(configsSnapshot.docs.map(item => [item.id, item.data()]));
         cachedHistory = new Map(historySnapshot.docs.map(item => [item.id, item.data()]));
         if (!rootSnapshot.exists() && !configs.length && !history.length) return null;
         return { ...root, configs, history };
       }
       async function savePlayerData(data) {
+        const now = new Date();
+        const currentPeriod = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
         const root = {
           uid: user.uid,
           schemaVersion: 1,
           profile: data.profile || {},
           device: data.device || {},
           settings: data.settings || {},
-          currentResult: data.currentResult || null
+          currentResult: data.currentResult || null,
+          monthlyUsage: data.monthlyUsage || { period: currentPeriod, generations: 0 }
         };
         if (new TextEncoder().encode(JSON.stringify(root)).byteLength > 850000) throw new Error('PLAYER_DATA_TOO_LARGE');
         const operations = [];

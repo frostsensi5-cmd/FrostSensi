@@ -15,7 +15,8 @@ O frontend é preparado para GitHub Pages. Login apenas com Google. O Firestore 
 - Avatar manual reduzido para WebP de até 320 px antes de sincronizar, sem precisar de Storage.
 - Botão de menu móvel com ícone visível e atalho separado de engrenagem para Configurações.
 - Mais controles para todos no gerador: intensidade da correção e perfil sugerido do botão de disparo.
-- Status do VIP mais visível na tela inicial, perfil e planos. Benefício exclusivo VIP ainda depende da escolha do cliente.
+- Limite mensal definido: 5 recomendações grátis e 25 com VIP ativo; contador por conta no Firestore e cópia local, independente do histórico.
+- Status e vencimento do VIP aparecem com destaque na tela inicial, perfil e planos.
 - Patrocínios Egoísta e Rick, criador Oliver Manoel e parceria Pegasus Websites.
 - Identidade visual Frost Sensi em preto, azul elétrico e tons de gelo; avatar circular, ícones da navegação com contraste, tema claro/escuro e favicon do logo.
 - Painel administrativo protegido por regra Firestore, com concessões mensal/anual, vencimento automático, lista e métricas gerais.

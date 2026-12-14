@@ -50,6 +50,7 @@ Não há meta numérica de conversão ou desempenho aprovada.
 - Painel administrativo VIP com contas, status, plano, data de início, vencimento e contagens gerais.
 - Tema claro e escuro, com preferência sincronizada por conta.
 - Página de planos Mensal (R$ 35,00) e Anual (R$ 300,00), com contato por WhatsApp e sem checkout automático.
+- Limite mensal do gerador: até 5 recomendações no plano grátis e 25 com VIP ativo. A contagem fica na conta e não é removida com o histórico.
 - Identidade oficial fornecida: logo Frost Sensi, preto, azul elétrico e tons de gelo.
 - Créditos conforme solicitação: patrocínios Egoísta e Rick, criador Oliver Manoel e parceria Pegasus Websites.
 
@@ -94,6 +95,7 @@ O login, nome/e-mail Google, perfil, configurações, histórico e registros VIP
 - Backup exporta e restaura um arquivo JSON manualmente no dispositivo.
 - O gerador permite ajustar a força da correção e o perfil do botão de disparo, para todas as contas, e apresenta os critérios usados.
 - Cada plano tem um link de WhatsApp com uma mensagem preenchida que indica a opção escolhida e o preço.
+- O gerador deve impedir novas recomendações ao alcançar a cota do mês: cinco grátis ou 25 VIP ativo. A cota renova no primeiro dia do mês seguinte.
 - A interface deve permitir alternar entre tema claro e escuro e manter a escolha na conta.
 - O menu e os fluxos principais precisam continuar utilizáveis por teclado e toque.
 
@@ -120,7 +122,7 @@ O login, nome/e-mail Google, perfil, configurações, histórico e registros VIP
 ## Riscos e dependências
 
 - Limpar o armazenamento do navegador ou perder o aparelho pode apagar registros sem backup.
-- Os benefícios, regras de renovação e cancelamento dos planos ainda precisam ser definidos.
+- Regras de renovação e cancelamento dos planos ainda precisam ser definidas; a cota VIP de 25 recomendações por mês foi confirmada.
 - Textos e vídeos do briefing que não estão presentes no protótipo precisam ser entregues pelo cliente.
 - Publicação e compatibilidade PWA precisam ser verificadas no endereço final e em celulares reais.
 
@@ -128,7 +130,7 @@ O login, nome/e-mail Google, perfil, configurações, histórico e registros VIP
 
 - [ ] Cliente aprova o logo, os créditos e a direção visual.
 - [ ] Cliente valida as regras de sensibilidade e os dispositivos usados para calibrá-las.
-- [ ] Cliente define benefícios, renovação e cancelamento para informar às pessoas que pedirem detalhes pelo WhatsApp.
+- [ ] Cliente confirma se os planos incluem outros benefícios além da cota mensal e define regras de renovação/cancelamento para informar pelo WhatsApp.
 - [ ] Fluxos de gerar, avaliar, salvar, editar, comparar, exportar, restaurar e apagar dados são validados.
 - [ ] Navegação, foco, contraste, zoom e leitura são verificados por teclado e leitor de tela.
 - [ ] Testes em Android e iPhone confirmam layout, instalação e abertura offline após cache.

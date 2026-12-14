@@ -5,9 +5,10 @@
 - O login usa somente Google Authentication.
 - `userDirectory/{uid}` guarda UID, e-mail, nome Google e data de atualização para o painel localizar contas.
 - `vipEntitlements/{uid}` guarda plano, início, vencimento, data de atualização e UID do administrador.
-- `players/{uid}` guarda perfil, aparelho, preferências, tema atual e recomendação atual. As subcoleções `players/{uid}/configs` e `players/{uid}/history` guardam a biblioteca e o histórico.
+- `players/{uid}` guarda perfil, aparelho, preferências, tema atual, contador mensal de recomendações e recomendação atual. As subcoleções `players/{uid}/configs` e `players/{uid}/history` guardam a biblioteca e o histórico.
 - Cada jogador só lê e grava os próprios dados. O administrador não recebe acesso aos dados de jogo.
 - Uma cópia por conta no `localStorage` mantém a interface utilizável no mesmo aparelho. Alterações sincronizam quando o Firestore está disponível; o botão **Sincronizar agora** e o logout aguardam a gravação. Se a conexão cair, as alterações pendentes ficam na cópia local e são retomadas quando a conexão voltar.
+- O contador mensal permite gerar até 5 recomendações no plano grátis e 25 enquanto o VIP estiver ativo. A contagem não depende do histórico, então excluir registros não libera novas gerações.
 - Um avatar escolhido pelo jogador é reduzido para WebP antes de ser gravado no documento de perfil. A foto do Google é exibida pela URL do provedor. Não é necessário ativar Firebase Storage nem Cloud Functions.
 
 ## Configuração no Firebase Console

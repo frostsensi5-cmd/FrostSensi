@@ -64,6 +64,13 @@ button.avatar-top { min-width: 44px; padding: 0; line-height: 1; border-radius: 
 .vip-account-banner > div { display: grid; gap: 4px; flex: 1; min-width: 0; }
 .vip-account-banner strong { color: #e7f6ff; font-size: 13px; }
 .vip-account-banner small { color: #a8c4d5; font-size: 11px; }
+.generator-quota { display: flex; align-items: center; gap: 12px; margin: -2px 0 13px; padding: 12px 14px; border-color: rgba(94, 177, 215, .22); }
+.quota-icon { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; color: #a9e7ff; border: 1px solid rgba(116, 210, 247, .24); border-radius: 10px; background: rgba(36, 147, 195, .12); }
+.quota-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.generator-quota > div { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.generator-quota strong { color: #e7f6ff; font-size: 12px; }
+.generator-quota small { color: #a8c4d5; font-size: 10px; }
+.generator-quota > .btn { min-height: 34px; padding: 6px 10px; }
 #cloudSyncStatus { display: block; margin-top: 4px; color: #a6bac9; font-size: 10px; }
 #cloudSyncStatus[data-state="saved"] { color: #75d3a9; }
 #cloudSyncStatus[data-state="pending"] { color: #80cfff; }
@@ -129,6 +136,10 @@ html[data-theme="light"] .vip-account-banner { background: linear-gradient(105de
 html[data-theme="light"] .vip-account-mark { color: #176f98; border-color: rgba(51, 138, 177, .22); background: rgba(93, 183, 220, .14); }
 html[data-theme="light"] .vip-account-banner strong { color: #204f69; }
 html[data-theme="light"] .vip-account-banner small { color: #59788d; }
+html[data-theme="light"] .generator-quota { border-color: rgba(57, 144, 180, .2); }
+html[data-theme="light"] .quota-icon { color: #176f98; border-color: rgba(51, 138, 177, .22); background: rgba(93, 183, 220, .11); }
+html[data-theme="light"] .generator-quota strong { color: #204f69; }
+html[data-theme="light"] .generator-quota small { color: #59788d; }
 html[data-theme="light"] #cloudSyncStatus { color: #627c90; }
 html[data-theme="light"] #cloudSyncStatus[data-state="saved"] { color: #287450; }
 html[data-theme="light"] #cloudSyncStatus[data-state="pending"] { color: #176f98; }
@@ -160,4 +171,7 @@ html[data-theme="light"] .vip-offer-price small { color: #627c90; }
   .vip-account-banner { align-items: flex-start; flex-wrap: wrap; }
   .vip-account-banner > div { min-height: 36px; align-content: center; }
   .vip-account-banner > .btn { flex: 1 1 100%; }
+  .generator-quota { align-items: flex-start; flex-wrap: wrap; }
+  .generator-quota > div { min-height: 34px; align-content: center; }
+  .generator-quota > .btn { flex: 1 1 100%; }
 }

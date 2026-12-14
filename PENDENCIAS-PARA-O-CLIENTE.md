@@ -20,6 +20,7 @@
 - Dados de perfil, aparelho, configurações, histórico e avatar comprimido sincronizados sob o UID Firebase; cache local isolado por conta e fila para alterações offline.
 - Atalho de engrenagem nas configurações móveis; ícone do botão de navegação corrigido.
 - Gerador com opções adicionais para todas as contas: intensidade da correção e perfil do botão de disparo.
+- Cota mensal do gerador: 5 recomendações no grátis e 25 com VIP ativo; apagar o histórico não zera o contador.
 - Status VIP destacado na tela inicial e no perfil.
 - Geração determinística com regras visíveis, explicação, teste e feedback.
 - Edição, renomeação, favoritos, exclusão e comparação de configurações.
@@ -37,8 +38,7 @@
 - [ ] Confirmar slogan, se houver, e enviar outros arquivos oficiais da marca.
 - [ ] Aprovar a grafia e o local de exibição dos créditos: Egoísta, Rick, Oliver Manoel e Pegasus Websites; enviar logos, se houver.
 - [ ] Definir a escala oficial de sensibilidade do Free Fire, os valores iniciais e os aparelhos/jogadores que serão usados para calibrar as regras. Os números atuais são apenas uma hipótese transparente para teste.
-- [ ] Definir o que os planos mensal e anual incluem e as regras de renovação/cancelamento para informar pelo WhatsApp.
-- [ ] Definir qual é o benefício exclusivo do VIP. As opções adicionais do gerador ficam disponíveis a todos.
+- [ ] Confirmar se os planos mensal e anual incluem outros benefícios além de 25 recomendações mensais e definir as regras de renovação/cancelamento para informar pelo WhatsApp.
 - [ ] Confirmar o domínio GitHub Pages em **Authentication → Authorized domains** e testar login Google após publicar a atualização.
 - [ ] Criar banco Firestore e publicar as regras de `firestore.rules`; o painel VIP já está implementado no frontend.
 - [ ] Confirmar que a configuração Web existente em `firebase-config.js` pertence ao projeto Firebase escolhido.
